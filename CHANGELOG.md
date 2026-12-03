@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.19.0 — 2026-12-04
+
+- HowTall? web: a Heights opacity slider top right, under Aerial, Ground and Topo (10–100%, 85% to start, kept for next time). It replaces the fixed opacity for each map.
+- occurd.'s drawing tools: area and rectangle buttons on the map (Leaflet.draw, as occurd.), with the length of each side shown as it's drawn, and Finish, Undo corner and Cancel in the panel. A finished shape stays editable (dashed, with corners to drag and middle handles to add corners) until Read heights; it then reads, as before, up to 100 ha. Edit area reopens a shape already read for changing and reading again. A shape over 100 ha is kept for pulling in, not thrown away.
+- occurd.'s measure tools: distance and area, loaded from occurd.'s own measure.js (as inferrd. does). Measurements stay until clicked and don't start a reading.
+
 ## 0.18.0 — 2026-11-16
 
 - HowTall? web: downloads as KML as well as CSV, picked with a CSV | KML switch by the download buttons (kept for next time). It applies to All trees, Tall trees only and Marked trees.

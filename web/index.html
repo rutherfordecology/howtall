@@ -12,6 +12,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css">
 <style>
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 :root {
@@ -24,6 +25,7 @@
   --wash: #eef0ef;
   --pin: #ff1f9e;       /* the measured tree: loud against canopy greens */
   --font: 'Inter Tight', system-ui, -apple-system, sans-serif;
+  --font-sans: var(--font); --hover: #eef0ef; --slate: #5f6b66; /* used by occurd.'s measure.js */
   --safe-b: env(safe-area-inset-bottom, 0px);
   --safe-t: env(safe-area-inset-top, 0px);
 }
@@ -89,6 +91,27 @@ button.bmc { border: 0; background: none; font-family: var(--font); cursor: poin
 .dl .btn { min-height: 36px; font-size: 13.5px; }
 #map.drawing { cursor: crosshair; }
 .vtx { background: #fff; border: 2px solid var(--pin); border-radius: 50%; }
+/* The top bar: brand left, map look and heights opacity right. */
+.top { align-items: flex-start; }
+.top-right { flex-direction: column; align-items: flex-end; gap: 6px; }
+.opacity-box { display: flex; align-items: center; gap: 8px; background: var(--bg); color: var(--text); box-shadow: 0 1px 4px rgba(0,0,0,0.3); padding: 5px 10px; font-size: 13px; font-weight: 600; }
+.opacity-box input { width: 120px; accent-color: var(--base); }
+.opacity-box output { min-width: 36px; text-align: right; font-weight: 500; color: var(--grey); font-variant-numeric: tabular-nums; }
+/* Leaflet.draw and the measure tools (occurd.'s), top left of the map: beside the panel on a wide screen. */
+.leaflet-top.leaflet-left { top: calc(var(--safe-t) + 64px); }
+@media (min-width: 640px) { .leaflet-top.leaflet-left { top: 76px; left: 412px; } }
+.leaflet-bar, .leaflet-touch .leaflet-bar { border-radius: 0 !important; }
+.leaflet-bar a, .leaflet-touch .leaflet-bar a { border-radius: 0 !important; }
+.leaflet-draw-toolbar { margin-top: 0 !important; }
+.leaflet-draw-actions a { border-radius: 0 !important; background: var(--grey) !important; }
+.leaflet-draw-tooltip { border-radius: 0; background: #111; border: none; font-family: var(--font); }
+.leaflet-draw-tooltip:before { border-right-color: #111; }
+.leaflet-error-draw-tooltip { border-radius: 0; }
+.draw-dist-label { background: transparent !important; border: none !important; pointer-events: none; }
+.draw-dist-label span { display: inline-block; background: #111; color: #fff; font: 600 12.5px var(--font); padding: 2px 8px; white-space: nowrap; transform: translate(-50%, -50%); }
+.draw-dist-label.moving span { background: rgba(17,17,17,0.7); }
+.area-row .btns { flex-wrap: wrap; }
+.area-row .btns .btn[hidden] { display: none; }
 .dl-head { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; }
 .dl-head .sub { margin: 0; }
 .dl-head + .dl { margin-top: 4px; }
@@ -212,6 +235,11 @@ dialog::backdrop { background: rgba(0,0,0,0.45); }
       <button type="button" role="radio" data-look="ground" aria-checked="false">Ground</button>
       <button type="button" role="radio" data-look="topo" aria-checked="false">Topo</button>
     </div>
+    <div class="opacity-box" title="How strongly the height colours cover the map">
+      <label for="opacity">Heights</label>
+      <input type="range" id="opacity" min="10" max="100" step="5" value="85">
+      <output id="opacityOut" for="opacity"></output>
+    </div>
   </div>
 </div>
 
@@ -229,9 +257,12 @@ dialog::backdrop { background: rgba(0,0,0,0.45); }
     <div id="areaHint">Click the map to put down corners. Double-click, or click the first corner, to finish. Backspace takes the last corner off; Esc stops. Up to 100 ha.</div>
     <div class="live" id="areaLive"></div>
     <div class="btns">
-      <button class="btn" type="button" id="areaFinish" disabled>Finish</button>
-      <button class="btn ghost" type="button" id="areaUndo" disabled>Undo corner</button>
-      <button class="btn ghost" type="button" id="areaClear">Clear</button>
+      <button class="btn" type="button" id="areaFinish" hidden>✓ Finish</button>
+      <button class="btn ghost" type="button" id="areaUndo" hidden>↩ Undo corner</button>
+      <button class="btn ghost" type="button" id="areaCancel" hidden>✕ Cancel</button>
+      <button class="btn" type="button" id="areaRead" hidden>Read heights</button>
+      <button class="btn ghost" type="button" id="areaEdit" hidden>Edit area</button>
+      <button class="btn ghost" type="button" id="areaClear" hidden>Clear</button>
     </div>
   </div>
   <div class="result" id="result"><div class="hint">Click the map to read the circle round that spot, or choose Draw an area and draw round a block. Afterwards, click a tree's dot (or right-click any tree in the area) for its height, and to mark and name it.</div></div>
@@ -296,7 +327,8 @@ dialog::backdrop { background: rgba(0,0,0,0.45); }
     <h2>HowTall? web</h2>
     <p>The computer version of <a href="../">HowTall?</a>: tree heights over a whole block, from the LiDAR survey of that ground, published by Toitū Te Whenua LINZ. New Zealand only, wherever LINZ has a 1 m surface model.</p>
     <h3>Circle or drawn area</h3>
-    <p><strong>Circle</strong>: click the map and HowTall? reads a circle round the spot, 10 to 500 m radius (up to about 78 ha). <strong>Draw an area</strong>: click round a block to put down its corners, up to 100 ha, and finish with a double-click or by clicking the first corner.</p>
+    <p><strong>Circle</strong>: click the map and HowTall? reads a circle round the spot, 10 to 500 m radius (up to about 78 ha). <strong>Draw an area</strong>: the drawing tools are occurd.'s, on the map beside the panel. Draw round a block with the area button (click the corners; the length of each side shows as you go; finish by clicking the first corner, double-clicking or Finish) or the rectangle button (click and drag), up to 100 ha. The shape then stays editable: drag its corners, or the middle handles to add a corner, and press Read heights. Edit area opens a shape you've read for changing and reading again.</p>
+    <p><strong>Measure</strong>: the ruler and area buttons under the drawing tools are occurd.'s measure tools: a distance (in m or km) or an area (in ha, with its perimeter). Measurements stay on the map until you click them, and don't read any heights. <strong>Heights</strong>, top right, sets how strongly the height colours cover the map.</p>
     <p>You get the tallest tree, the number of separate trees over 5 m, the ten tallest (click one to go to it), how much of the area is in each height class, and its mean canopy height. The tallest tree is marked pink, the other tall tops green, and trees that stand out get a small dot: one that rises at least 3 m (or a tenth of its height) above the canopy round it, like an emergent over the forest or a lone tree in a paddock. Click a dot to see its height. Two tops count as separate trees only if the canopy dips between them by at least 2 m, or a quarter of the shorter tree's height, so the bumps on one broad crown count once.</p>
     <p><strong>Tall trees pink</strong>, under the result, colours the tallest of the canopy pink and the rest in muted greens, so the tall trees jump out (as inferrd's Emergents). Pink starts at the tallest 10% of the cover over 2 m; the slider sets your own height, which then holds for every area until Auto.</p>
     <p><strong>Marking trees</strong>: click a tree's dot, or right-click any tree in the area read, and give it a name. Marked trees stay on the map with their names, are listed in the panel (click one to go to it, rename it or unmark it), and their names go into the CSVs. <strong>Marked trees (CSV)</strong> downloads just them. Marks are kept in this browser only, so they won't show on another computer or if the browser's site data is cleared: download them to keep a copy.</p>
@@ -318,9 +350,10 @@ dialog::backdrop { background: rgba(0,0,0,0.45); }
 </dialog>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.js"></script>
 <script src="../icons.js"></script>
 <script>
-const VERSION = '0.18.0';
+const VERSION = '0.19.0';
 document.getElementById('ver').textContent = 'v' + VERSION;
 document.getElementById('aboutVer').textContent = 'Version ' + VERSION;
 
@@ -957,7 +990,7 @@ function drawPatch(p, rg, mask, fine) {
     if (overlay) map.removeLayer(overlay);
     if (overlayUrl) URL.revokeObjectURL(overlayUrl);
     overlayUrl = URL.createObjectURL(bl);
-    overlay = L.imageOverlay(overlayUrl, [[s, w], [n, e]], { pane: 'heights', opacity: ground ? 1 : look === 'topo' ? 0.7 : 0.85, interactive: false });
+    overlay = L.imageOverlay(overlayUrl, [[s, w], [n, e]], { pane: 'heights', opacity: heightOpacity / 100, interactive: false });
     // Added in the middle of a zoom, an image lands in the wrong place.
     const o = overlay;
     if (map._animatingZoom) map.once('zoomend', () => { if (overlay === o) o.addTo(map); }); else o.addTo(map);
@@ -986,64 +1019,166 @@ function setMode(v) {
   document.querySelectorAll('.mode button').forEach(b => { const on = b.dataset.mode === mode; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
   $('radiusRow').classList.toggle('show', mode === 'circle');
   $('areaRow').classList.toggle('show', mode === 'area');
-  if (mode === 'circle') stopDrawing();
-  $('map').classList.toggle('drawing', mode === 'area');
+  if (mode === 'circle') { stopDrawing(); dropPending(); }
+  syncAreaRow();
 }
 document.querySelectorAll('.mode button').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
 
-/* ---------- drawing an area ----------
-   Clicks put down corners; a dashed line follows the mouse. Double-click,
-   a click on the first corner, Enter or Finish closes it. */
-let drawPts = null; // [latlng, …] while drawing
-const drawLayer = L.layerGroup().addTo(map);
-let drawLine = null, drawGhost = null;
+/* ---------- drawing an area: occurd.'s tools ----------
+   Leaflet.draw's polygon and rectangle (the toolbar on the map, as in
+   occurd.), with the length of each side shown as it's drawn. A finished
+   shape stays editable (dashed, corners to drag) until Read heights, and
+   a shape already read can be opened again with Edit area. The measure
+   tools (distance, area) are occurd.'s own measure.js, loaded at the end. */
+const SHAPE = { color: '#ff1f9e', fillColor: '#ff1f9e', fillOpacity: 0.08, weight: 3 };
+L.drawLocal.draw.handlers.polygon.tooltip.start = 'Click to start drawing.';
+L.drawLocal.draw.handlers.polygon.tooltip.cont = 'Click to continue drawing.';
+L.drawLocal.draw.handlers.polygon.tooltip.end = 'Click the first corner or double-click to finish.';
+L.drawLocal.draw.handlers.rectangle.tooltip.start = 'Click and drag to draw a rectangle.';
+L.drawLocal.draw.toolbar.buttons.polygon = 'Draw an area';
+L.drawLocal.draw.toolbar.buttons.rectangle = 'Draw a rectangle';
+const editGroup = L.featureGroup().addTo(map);
+const drawControl = new L.Control.Draw({
+  position: 'topleft',
+  edit: { featureGroup: editGroup, edit: false, remove: false },
+  draw: {
+    polygon: { shapeOptions: SHAPE, showArea: false, allowIntersection: false },
+    rectangle: { shapeOptions: SHAPE, showArea: false },
+    polyline: false, circle: false, circlemarker: false, marker: false
+  }
+}).addTo(map);
+const polyHandler = () => drawControl._toolbars.draw._modes.polygon.handler;
+const measuring = () => !!(window.LMeasure && LMeasure.isMeasuring());
+let drawing = null;   // the Leaflet.draw handler of an area being drawn
+let pending = null;   // a drawn area waiting to be read: editable
+let drawEndedAt = 0;  // a click straight after finishing a shape isn't a new click
+const latlngsOf = (layer) => { const r = layer.getLatLngs(); return Array.isArray(r[0]) ? r[0] : r; };
 const areaOf = (lls) => lls.length < 3 ? 0 : polyArea(lls.map(q => toNztm(q.lng, q.lat)));
-function redrawDraft(mouse) {
-  drawLayer.clearLayers();
-  if (!drawPts) return;
-  const pts = mouse ? [...drawPts, mouse] : drawPts;
-  if (pts.length >= 2) L.polygon(pts, { color: '#ff1f9e', weight: 2, dashArray: '5 5', fillOpacity: 0.08, interactive: false }).addTo(drawLayer);
-  drawPts.forEach((q, k) => L.circleMarker(q, { radius: k ? 4 : 6, color: '#ff1f9e', weight: 2, fillColor: '#fff', fillOpacity: 1, interactive: false }).addTo(drawLayer));
-  const a = window.proj4 ? areaOf(pts) : 0;
-  const live = $('areaLive');
-  live.textContent = drawPts.length + (drawPts.length === 1 ? ' corner' : ' corners') + (a ? ' · ' + fmtHa(a) : '') + (a > AREA_MAX_HA * 1e4 ? ' — over the ' + AREA_MAX_HA + ' ha limit' : '');
+// What the area row shows: its buttons and a line on the shape so far.
+function syncAreaRow(mouse) {
+  const st = drawing ? 'drawing' : pending ? 'pending' : last && last.kind === 'area' ? 'read' : 'idle';
+  const show = { areaFinish: st === 'drawing', areaUndo: st === 'drawing', areaCancel: st === 'drawing', areaRead: st === 'pending', areaEdit: st === 'read', areaClear: st === 'pending' || st === 'read' };
+  Object.entries(show).forEach(([id, on]) => { $(id).hidden = !on; });
+  $('areaHint').textContent = {
+    idle: 'Draw round a block with the area or rectangle button on the map, or just start clicking the map. Up to ' + AREA_MAX_HA + ' ha.',
+    drawing: 'Click to put down corners. Click the first corner, double-click or Finish to close it. Backspace takes the last corner off; Esc stops.',
+    pending: 'Drag the corners to adjust it (the middle handles add corners), then Read heights.',
+    read: 'Edit area to change the shape and read it again.'
+  }[st];
+  let lls = [];
+  if (drawing && drawing._markers) { lls = drawing._markers.map(m => m.getLatLng()); if (mouse) lls = [...lls, mouse]; }
+  else if (pending) lls = latlngsOf(pending);
+  const a = window.proj4 && lls.length >= 3 ? areaOf(lls) : 0, live = $('areaLive');
+  live.textContent = st === 'drawing' || st === 'pending' ? (drawing ? (drawing._markers ? drawing._markers.length : 0) + ' corners' : latlngsOf(pending).length + ' corners') + (a ? ' · ' + fmtHa(a) : '') + (a > AREA_MAX_HA * 1e4 ? ' — over the ' + AREA_MAX_HA + ' ha limit' : '') : '';
   live.classList.toggle('over', a > AREA_MAX_HA * 1e4);
-  $('areaFinish').disabled = drawPts.length < 3;
-  $('areaUndo').disabled = !drawPts.length;
+  if (st === 'drawing') { $('areaFinish').disabled = !(drawing._markers && drawing._markers.length >= 3); $('areaUndo').disabled = !(drawing._markers && drawing._markers.length); }
 }
-function startDrawing() {
-  drawPts = [];
-  map.doubleClickZoom.disable();
-  redrawDraft();
+function startDrawing(first) {
+  const h = polyHandler();
+  h.enable();
+  if (first) h.addVertex(first);
 }
-function stopDrawing() {
-  drawPts = null;
-  drawLayer.clearLayers();
-  map.doubleClickZoom.enable();
-  $('areaLive').textContent = '';
-  $('areaFinish').disabled = true; $('areaUndo').disabled = true;
+function stopDrawing() { if (drawing) drawing.disable(); }
+function dropPending() {
+  if (!pending) return;
+  if (pending.editing) pending.editing.disable();
+  editGroup.removeLayer(pending);
+  pending = null;
+  syncAreaRow();
 }
-function finishDrawing() {
-  if (!drawPts || drawPts.length < 3) return;
-  const pts = drawPts.map(q => toNztm(q.lng, q.lat));
+function makePending(layer) {
+  dropPending();
+  pending = layer;
+  pending.setStyle(Object.assign({}, SHAPE, { weight: 2, dashArray: '7,5' }));
+  editGroup.addLayer(pending);
+  if (pending.editing) pending.editing.enable();
+  pending.on('edit', () => syncAreaRow());
+  syncAreaRow();
+}
+// Read the area waiting: after the size checks.
+function readPending() {
+  if (!pending) return;
+  const lls = latlngsOf(pending).slice(), pts = lls.map(q => toNztm(q.lng, q.lat));
   const a = polyArea(pts), box = regionBox({ kind: 'poly', pts });
-  if (a > AREA_MAX_HA * 1e4) { $('areaLive').textContent = 'That\'s ' + fmtHa(a) + ': draw ' + AREA_MAX_HA + ' ha or less. Undo corners or Clear and start again.'; $('areaLive').classList.add('over'); return; }
-  if (box[2] - box[0] > BOX_MAX_M || box[3] - box[1] > BOX_MAX_M) { $('areaLive').textContent = 'Too long and thin: keep it within ' + (BOX_MAX_M / 1000) + ' km either way.'; $('areaLive').classList.add('over'); return; }
-  const lls = drawPts.slice();
-  stopDrawing();
+  const say = (t) => { $('areaLive').textContent = t; $('areaLive').classList.add('over'); };
+  if (a > AREA_MAX_HA * 1e4) return say('That\'s ' + fmtHa(a) + ': ' + AREA_MAX_HA + ' ha at most. Drag the corners in, or Clear and draw again.');
+  if (box[2] - box[0] > BOX_MAX_M || box[3] - box[1] > BOX_MAX_M) return say('Too long and thin: keep it within ' + (BOX_MAX_M / 1000) + ' km either way.');
+  dropPending();
   measureArea(lls, pts);
 }
-map.on('mousemove', (e) => { if (drawPts && drawPts.length) redrawDraft(e.latlng); });
-$('areaFinish').addEventListener('click', finishDrawing);
-$('areaUndo').addEventListener('click', () => { if (drawPts) { drawPts.pop(); redrawDraft(); } });
-$('areaClear').addEventListener('click', () => { stopDrawing(); clearResult(); });
-map.on('dblclick', (e) => { if (mode === 'area' && drawPts) { L.DomEvent.stop(e); finishDrawing(); } });
-document.addEventListener('keydown', (e) => {
-  if (!drawPts || e.target.closest('input, textarea')) return;
-  if (e.key === 'Escape') stopDrawing();
-  else if (e.key === 'Enter') finishDrawing();
-  else if (e.key === 'Backspace') { e.preventDefault(); drawPts.pop(); redrawDraft(); }
+// Open the area just read for editing again.
+function editRead() {
+  if (!last || last.kind !== 'area') return;
+  makePending(L.polygon(last.lls));
+}
+map.on(L.Draw.Event.DRAWSTART, (e) => {
+  if (!measuring()) {
+    drawing = e.handler || polyHandler();
+    if (mode !== 'area') setMode('area');
+    dropPending();
+  }
+  startDistLabels(measuring() ? LMeasure.handler() : drawing, e.layerType === 'rectangle');
+  map.doubleClickZoom.disable();
+  syncAreaRow();
 });
+map.on(L.Draw.Event.DRAWSTOP, () => {
+  drawing = null; drawEndedAt = Date.now();
+  clearDistLabels();
+  map.doubleClickZoom.enable();
+  syncAreaRow();
+});
+map.on(L.Draw.Event.CREATED, (e) => {
+  if (measuring()) return; // a measurement (measure.js), not an area to read
+  makePending(e.layer);
+});
+map.on('draw:drawvertex', (e) => { addDistLabel(e.layers.getLayers().map(m => m.getLatLng())); syncAreaRow(); });
+map.on('mousemove', (e) => { if (drawing) syncAreaRow(e.latlng); moveDistLabel(e.latlng); });
+$('areaFinish').addEventListener('click', () => { if (drawing && drawing.completeShape && drawing._markers && drawing._markers.length >= 3) drawing.completeShape(); });
+$('areaUndo').addEventListener('click', () => { if (drawing && drawing.deleteLastVertex) drawing.deleteLastVertex(); syncAreaRow(); });
+$('areaCancel').addEventListener('click', stopDrawing);
+$('areaRead').addEventListener('click', readPending);
+$('areaEdit').addEventListener('click', editRead);
+$('areaClear').addEventListener('click', () => { stopDrawing(); dropPending(); clearResult(); syncAreaRow(); });
+document.addEventListener('keydown', (e) => {
+  if (!drawing || e.target.closest('input, textarea')) return;
+  if (e.key === 'Enter' && drawing.completeShape && drawing._markers && drawing._markers.length >= 3) drawing.completeShape();
+  else if (e.key === 'Backspace' && drawing.deleteLastVertex) { e.preventDefault(); drawing.deleteLastVertex(); syncAreaRow(); }
+});
+
+// The length of each side as it's drawn, and of the side being drawn (as occurd.).
+let distLabels = [], distMove = null, distLast = null, distOn = false;
+const fmtDist = (m) => m >= 1000 ? (m / 1000).toFixed(2) + ' km' : Math.round(m) + ' m';
+const distLabel = (at, text, moving) => L.marker(at, { icon: L.divIcon({ className: 'draw-dist-label' + (moving ? ' moving' : ''), html: '<span>' + text + '</span>', iconSize: [0, 0], iconAnchor: [0, 0] }), interactive: false, keyboard: false }).addTo(map);
+function startDistLabels(h, rect) { clearDistLabels(); distOn = !rect; }
+function clearDistLabels() { distLabels.forEach(l => map.removeLayer(l)); distLabels = []; if (distMove) { map.removeLayer(distMove); distMove = null; } distLast = null; distOn = false; }
+function addDistLabel(verts) {
+  if (!distOn) return;
+  // Undo removes a corner: redraw the labels from the corners left.
+  distLabels.forEach(l => map.removeLayer(l)); distLabels = [];
+  for (let k = 1; k < verts.length; k++) {
+    const a = verts[k - 1], b = verts[k];
+    distLabels.push(distLabel(L.latLng((a.lat + b.lat) / 2, (a.lng + b.lng) / 2), fmtDist(a.distanceTo(b)), false));
+  }
+  distLast = verts.length ? verts[verts.length - 1] : null;
+}
+function moveDistLabel(at) {
+  if (!distOn || !distLast || map._animatingZoom) return;
+  const mid = L.latLng((distLast.lat + at.lat) / 2, (distLast.lng + at.lng) / 2), text = fmtDist(distLast.distanceTo(at));
+  if (!distMove) distMove = distLabel(mid, text, true);
+  else { distMove.setLatLng(mid); distMove.getElement().firstChild.textContent = text; }
+}
+
+// Opacity of the height colours, top right.
+let heightOpacity = 85;
+try { const v = Number(localStorage.getItem('howtall.web.opacity')); if (v >= 10 && v <= 100) heightOpacity = v; } catch (e) {}
+$('opacity').value = heightOpacity;
+$('opacityOut').textContent = heightOpacity + '%';
+$('opacity').addEventListener('input', (e) => {
+  heightOpacity = Number(e.target.value);
+  $('opacityOut').textContent = heightOpacity + '%';
+  if (overlay) overlay.setOpacity(heightOpacity / 100);
+});
+$('opacity').addEventListener('change', () => { try { localStorage.setItem('howtall.web.opacity', heightOpacity); } catch (e) {} });
 document.querySelectorAll('.look button').forEach(b => b.addEventListener('click', () => setLook(b.dataset.look)));
 $('aboutBtn').addEventListener('click', () => $('about').showModal());
 $('aboutClose').addEventListener('click', () => $('about').close());
@@ -1149,22 +1284,16 @@ function treeInfo(p, i) {
   return { x, y, h: +p.h[i].toFixed(1), ground: +p.dem[i].toFixed(1), rise: rise === rise ? +rise.toFixed(1) : null, survey: s.name, flown: flownText(s) };
 }
 map.on('click', (e) => {
-  if (mode === 'area' && drawPts) {
-    // A click on the first corner closes the area.
-    if (drawPts.length >= 3) {
-      const f = map.latLngToContainerPoint(drawPts[0]);
-      if (f.distanceTo(e.containerPoint) < 12) { finishDrawing(); return; }
-    }
-    // The two clicks of a double-click put down one corner, not two.
-    const lastPt = drawPts[drawPts.length - 1];
-    if (lastPt && map.latLngToContainerPoint(lastPt).distanceTo(e.containerPoint) < 4) return;
-    drawPts.push(e.latlng); redrawDraft();
-    return;
-  }
+  // Drawing or measuring (Leaflet.draw takes those clicks), or just finished.
+  if (drawing || measuring() || Date.now() - drawEndedAt < 400) return;
   if (Date.now() - popupClosedAt < 300 || (map._popup && map._popup.isOpen())) return; // a click off a popup just closes it
   const i = treeNear(e.containerPoint);
   if (i >= 0) { pickTree(i); return; }
-  if (mode === 'area') { startDrawing(); drawPts.push(e.latlng); redrawDraft(); return; }
+  if (mode === 'area') {
+    // With a shape waiting to be read, a stray click leaves it be.
+    if (!pending) startDrawing(e.latlng);
+    return;
+  }
   measure(e.latlng.lng, e.latlng.lat, 'tap');
 });
 
@@ -1258,6 +1387,7 @@ async function readRegion(makeRegion, info, bounds) {
   clearResult();
   const id = ++runId;
   last = info;
+  syncAreaRow();
   fitArea(bounds);
   if (info.kind === 'area') L.polygon(info.lls, { color: '#fff', weight: 1.5, dashArray: '4 4', fill: false, interactive: false }).addTo(marks);
   else L.circleMarker([info.lat, info.lon], { radius: 4, color: '#fff', weight: 2, fillColor: '#111', fillOpacity: 1, interactive: false }).addTo(marks);
@@ -1554,7 +1684,7 @@ function markPopup(t) {
 }
 // Right-click a tree in the area read: the highest top within 3 m of it.
 map.on('contextmenu', (e) => {
-  if (!lastResult || drawPts) return;
+  if (!lastResult || drawing || measuring()) return;
   const { p, mask } = lastResult, [x, y] = toNztm(e.latlng.lng, e.latlng.lat);
   const c = cellAt(p, x, y);
   if (c < 0 || !mask[c]) return;
@@ -1587,5 +1717,7 @@ $('marksFmt').outerHTML = fmtSwitch();
 libs.then(() => { drawMarks(); listMarks(); });
 setMode(mode);
 </script>
+<!-- Distance and area measuring tools: occurd.'s own, shared with inferrd. -->
+<script src="https://occurd.rutherfordecology.co.nz/measure.js"></script>
 </body>
 </html>
