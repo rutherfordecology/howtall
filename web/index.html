@@ -112,6 +112,7 @@ button.bmc { border: 0; background: none; font-family: var(--font); cursor: poin
 .draw-dist-label.moving span { background: rgba(17,17,17,0.7); }
 .area-row .btns { flex-wrap: wrap; }
 .area-row .btns .btn[hidden] { display: none; }
+.dl.share { margin-top: 6px; }
 .dl-head { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; }
 .dl-head .sub { margin: 0; }
 .dl-head + .dl { margin-top: 4px; }
@@ -329,6 +330,7 @@ dialog::backdrop { background: rgba(0,0,0,0.45); }
     <h3>Circle or drawn area</h3>
     <p><strong>Circle</strong>: click the map and HowTall? reads a circle round the spot, 10 to 500 m radius (up to about 78 ha). <strong>Draw an area</strong>: the drawing tools are occurd.'s, on the map beside the panel. Draw round a block with the area button (click the corners; the length of each side shows as you go; finish by clicking the first corner, double-clicking or Finish) or the rectangle button (click and drag), up to 100 ha. The shape then stays editable: drag its corners, or the middle handles to add a corner, and press Read heights. Edit area opens a shape you've read for changing and reading again.</p>
     <p><strong>Measure</strong>: the ruler and area buttons under the drawing tools are occurd.'s measure tools: a distance (in m or km) or an area (in ha, with its perimeter). Measurements stay on the map until you click them, and don't read any heights. <strong>Heights</strong>, top right, sets how strongly the height colours cover the map.</p>
+    <p><strong>Sharing</strong>: once an area or circle is read, the page's address is a link to it, and <strong>Share this area</strong> copies that link. Whoever opens it gets the same shape read afresh, with their own colours and marks (marks aren't in the link). The shape is in the part of the address after the #, which browsers never send to a server.</p>
     <p>You get the tallest tree, the number of separate trees over 5 m, the ten tallest (click one to go to it), how much of the area is in each height class, and its mean canopy height. The tallest tree is marked pink, the other tall tops green, and trees that stand out get a small dot: one that rises at least 3 m (or a tenth of its height) above the canopy round it, like an emergent over the forest or a lone tree in a paddock. Click a dot to see its height. Two tops count as separate trees only if the canopy dips between them by at least 2 m, or a quarter of the shorter tree's height, so the bumps on one broad crown count once.</p>
     <p><strong>Tall trees pink</strong>, under the result, colours the tallest of the canopy pink and the rest in muted greens, so the tall trees jump out (as inferrd's Emergents). Pink starts at the tallest 10% of the cover over 2 m; the slider sets your own height, which then holds for every area until Auto.</p>
     <p><strong>Marking trees</strong>: click a tree's dot, or right-click any tree in the area read, and give it a name. Marked trees stay on the map with their names, are listed in the panel (click one to go to it, rename it or unmark it), and their names go into the CSVs. <strong>Marked trees (CSV)</strong> downloads just them. Marks are kept in this browser only, so they won't show on another computer or if the browser's site data is cleared: download them to keep a copy.</p>
@@ -353,7 +355,7 @@ dialog::backdrop { background: rgba(0,0,0,0.45); }
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.js"></script>
 <script src="../icons.js"></script>
 <script>
-const VERSION = '0.19.0';
+const VERSION = '0.20.0';
 document.getElementById('ver').textContent = 'v' + VERSION;
 document.getElementById('aboutVer').textContent = 'Version ' + VERSION;
 
@@ -1365,6 +1367,7 @@ function clearResult() {
   map.closeTooltip(tapTip);
   lastTops = null; pickedI = -1; lastResult = null;
   $('result').innerHTML = '';
+  setLink(null);
 }
 
 // A circle round a clicked spot (or the GPS position).
@@ -1517,8 +1520,12 @@ async function show(p, rg, info) {
   if (p.used.length > 1) html += '<div class="survey">Parts of this area come from different years\' surveys, so heights there aren\'t from the same date.</div>';
   html += '<div class="dl-head"><span class="sub">Download</span>' + fmtSwitch() + '</div>' +
     '<div class="dl"><button class="btn ghost" type="button" id="csvBtn"><span data-icon="download" data-icon-size="15"></span>All trees</button>' +
-    '<button class="btn ghost" type="button" id="csvPinkBtn" title="Only the trees as tall as the pink cut-off or taller"><span data-icon="download" data-icon-size="15"></span>Tall trees only</button></div>';
+    '<button class="btn ghost" type="button" id="csvPinkBtn" title="Only the trees as tall as the pink cut-off or taller"><span data-icon="download" data-icon-size="15"></span>Tall trees only</button></div>' +
+    '<div class="dl share"><button class="btn ghost" type="button" id="shareBtn" title="Copy a link that opens HowTall? web on this ' + (isArea ? 'area' : 'circle') + ' and reads it"><span data-icon="link" data-icon-size="15"></span>Share this ' + (isArea ? 'area' : 'circle') + '</button></div>' +
+    '<div class="survey" id="shareMsg" hidden></div>';
   $('result').innerHTML = html;
+  $('shareBtn').addEventListener('click', shareLink);
+  setLink(info); // the address bar is now a link to this area
   if (window.hydrateIcons) hydrateIcons($('result'));
   $('result').querySelectorAll('[data-tree]').forEach(b => b.addEventListener('click', () => {
     const i = Number(b.dataset.tree), [u, w] = cellXY(p, i);
@@ -1716,6 +1723,76 @@ $('marksCsv').addEventListener('click', () => {
 $('marksFmt').outerHTML = fmtSwitch();
 libs.then(() => { drawMarks(); listMarks(); });
 setMode(mode);
+
+/* ---------- sharing an area ----------
+   The area read is kept in the page's address, after the #, so the
+   address bar is always a link to it and Share copies that link:
+     #a=<polygon>        a drawn area, its corners as an encoded polyline
+                         (Google's polyline format, 5 decimals: about 1 m)
+     #c=<lat>,<lon>,<r>  a circle, r in metres
+   Opening such a link draws the area and reads it. Nothing after the #
+   is sent to any server: the link only works for whoever it's sent to. */
+function encPolyline(lls) {
+  let out = '', pLat = 0, pLng = 0;
+  const enc = (v) => { v = v < 0 ? ~(v << 1) : v << 1; let s = ''; while (v >= 0x20) { s += String.fromCharCode((0x20 | (v & 0x1f)) + 63); v >>= 5; } return s + String.fromCharCode(v + 63); };
+  for (const q of lls) { const a = Math.round(q.lat * 1e5), b = Math.round(q.lng * 1e5); out += enc(a - pLat) + enc(b - pLng); pLat = a; pLng = b; }
+  return out;
+}
+function decPolyline(s) {
+  const out = []; let i = 0, lat = 0, lng = 0;
+  const dec = () => { let r = 0, sh = 0, b; do { if (i >= s.length) throw new Error('short'); b = s.charCodeAt(i++) - 63; r |= (b & 0x1f) << sh; sh += 5; } while (b >= 0x20); return r & 1 ? ~(r >> 1) : r >> 1; };
+  while (i < s.length) { lat += dec(); lng += dec(); out.push(L.latLng(lat / 1e5, lng / 1e5)); }
+  return out;
+}
+function linkFor(info) {
+  if (!info) return '';
+  // Percent-encoded, so characters like \ { | } ` don't break the link in an email or chat.
+  if (info.kind === 'area') return '#a=' + encodeURIComponent(encPolyline(info.lls));
+  return '#c=' + info.lat.toFixed(5) + ',' + info.lon.toFixed(5) + ',' + info.reach;
+}
+let linkHash = '';
+function setLink(info) {
+  linkHash = linkFor(info);
+  try { history.replaceState(null, '', location.pathname + location.search + linkHash); } catch (e) {}
+}
+async function shareLink() {
+  const url = location.origin + location.pathname + linkFor(last), msg = $('shareMsg');
+  let copied = false;
+  try { await navigator.clipboard.writeText(url); copied = true; } catch (e) {}
+  if (!copied) window.prompt('Copy this link:', url);
+  msg.hidden = false;
+  msg.textContent = copied ? 'Link copied. Whoever opens it sees this ' + (last.kind === 'area' ? 'area' : 'circle') + ' read afresh, with their own colours and marks.' : '';
+  msg.hidden = !copied;
+}
+// A link opened, or the # changed by hand: read what it names.
+function openLink() {
+  const h = location.hash;
+  if (!h || h === linkHash) return;
+  const m = /^#([ac])=(.+)$/.exec(h);
+  if (!m) return;
+  linkHash = h;
+  libs.then(() => {
+    try {
+      if (m[1] === 'c') {
+        const [lat, lon, r] = decodeURIComponent(m[2]).split(',').map(Number);
+        if (!(isFinite(lat) && isFinite(lon) && r > 0)) throw new Error('bad circle');
+        setMode('circle');
+        radius = Math.min(R_MAX, Math.max(R_MIN, Math.round(r / 10) * 10));
+        $('radius').value = radius; $('radiusOut').textContent = radiusText();
+        measure(lon, lat, 'tap');
+      } else {
+        const lls = decPolyline(decodeURIComponent(m[2]));
+        if (lls.length < 3) throw new Error('bad area');
+        setMode('area');
+        makePending(L.polygon(lls));
+        map.fitBounds(pending.getBounds(), { paddingTopLeft: [window.innerWidth >= 640 ? 430 : 12, 70], paddingBottomRight: [12, 12] });
+        readPending(); // the same size checks as one drawn here
+      }
+    } catch (e) { setStatus('That link doesn\'t hold an area HowTall? can read.', true); }
+  });
+}
+window.addEventListener('hashchange', openLink);
+openLink();
 </script>
 <!-- Distance and area measuring tools: occurd.'s own, shared with inferrd. -->
 <script src="https://occurd.rutherfordecology.co.nz/measure.js"></script>

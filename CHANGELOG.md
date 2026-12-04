@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.20.0 — 2026-12-04
+
+- HowTall? web: share an area. Once an area or circle is read, the page's address is a link to it, and Share this area (or Share this circle) copies it. Opening the link draws the same shape and reads it, with the same size checks as one drawn by hand.
+- A drawn area goes in the link as its corners in Google's encoded polyline format (to about 1 m), percent-encoded so it survives email and chat; a circle as its centre and radius. It sits after the #, so it's never sent to a server. Marks and colour settings aren't in the link.
+- A link that doesn't hold a readable shape says so.
+
 ## 0.19.0 — 2026-12-04
 
 - HowTall? web: a Heights opacity slider top right, under Aerial, Ground and Topo (10–100%, 85% to start, kept for next time). It replaces the fixed opacity for each map.
