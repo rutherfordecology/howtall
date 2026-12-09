@@ -238,6 +238,7 @@ dialog::backdrop { background: rgba(0,0,0,0.45); }
 .v3d { position: fixed; inset: 0; z-index: 3000; background: var(--bg); color: var(--text); display: flex; flex-direction: column; }
 .v3d[hidden], .v3d-msg[hidden], .v3d-info[hidden] { display: none; }
 .v3d-bar { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; padding: calc(var(--safe-t) + 8px) 16px 8px; border-bottom: 1px solid var(--rule); font-size: 13px; }
+.pcv-brand { flex-shrink: 0; }
 .v3d-bar b { font-size: 16px; font-weight: 700; margin-right: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
 .v3d-bar label { display: inline-flex; gap: 5px; align-items: center; white-space: nowrap; }
 .v3d-bar input[type=range] { width: 90px; accent-color: var(--base); }
@@ -284,17 +285,13 @@ dialog::backdrop { background: rgba(0,0,0,0.45); }
     <button type="button" role="tab" data-tab="heights" class="on" aria-selected="true">Heights</button>
     <button type="button" role="tab" data-tab="cloud" aria-selected="false" title="Every LiDAR return over a small patch, in 3D">Point cloud</button>
   </div>
-  <div class="mode seg" role="radiogroup" aria-label="What to read">
-    <button type="button" role="radio" data-mode="circle" class="on" aria-checked="true">Circle</button>
-    <button type="button" role="radio" data-mode="area" aria-checked="false">Draw an area</button>
-  </div>
   <div class="radius show" id="radiusRow">
-    <label for="radius">Radius</label>
+    <label for="radius" title="The circle a click on the map reads; the circle button on the map draws one any size">Click radius</label>
     <input type="range" id="radius" min="10" max="500" step="10" value="100">
     <output id="radiusOut" for="radius"></output>
   </div>
   <div class="radius show" id="pcRadiusRow">
-    <label for="pcRadius">Radius</label>
+    <label for="pcRadius" title="The circle a click on the map reads; the circle button on the map draws one any size">Click radius</label>
     <input type="range" id="pcRadius" min="10" max="150" step="5" value="30">
     <output id="pcRadiusOut" for="pcRadius"></output>
   </div>
@@ -306,11 +303,11 @@ dialog::backdrop { background: rgba(0,0,0,0.45); }
       <button class="btn ghost" type="button" id="areaUndo" hidden>↩ Undo corner</button>
       <button class="btn ghost" type="button" id="areaCancel" hidden>✕ Cancel</button>
       <button class="btn" type="button" id="areaRead" hidden>Read heights</button>
-      <button class="btn ghost" type="button" id="areaEdit" hidden>Edit area</button>
+      <button class="btn ghost" type="button" id="areaEdit" hidden>Edit shape</button>
       <button class="btn ghost" type="button" id="areaClear" hidden>Clear</button>
     </div>
   </div>
-  <div class="result" id="result"><div class="hint">Click the map to read the circle round that spot, or choose Draw an area and draw round a block. Afterwards, click a tree's dot (or right-click any tree in the area) for its height, and to mark and name it.</div></div>
+  <div class="result" id="result"><div class="hint">Click the map to read the circle round that spot, or draw a circle, area or rectangle with the buttons on the map. Afterwards, click a tree's dot (or right-click any tree in the area) for its height, and to mark and name it.</div></div>
   <div class="result" id="pcResult"></div>
   <details class="marks" id="marksBox" hidden>
     <summary>Marked trees (<span id="marksN">0</span>)</summary>
@@ -323,6 +320,10 @@ dialog::backdrop { background: rgba(0,0,0,0.45); }
 
 <div class="v3d" id="pcv" hidden role="dialog" aria-label="Point cloud in 3D">
   <div class="v3d-bar">
+    <div class="brand pcv-brand">
+      <div class="brand-name"><span data-icon="tree" data-icon-size="18"></span>HowTall? <small style="font-size:13px;opacity:.85;margin-left:0">web</small></div>
+      <button class="brand-by" id="pcvReBtn" type="button" aria-haspopup="dialog">by <strong>Rutherford</strong> <em>ecology</em><span data-icon="chevron-down" data-icon-size="13"></span></button>
+    </div>
     <b id="pcvTitle">Point cloud</b>
     <span class="seg" role="group" aria-label="Colour by"><button type="button" data-pccol="hag" title="Height above the ground">Height</button><button type="button" data-pccol="rgb" title="The colour photographed with the survey">True colour</button><button type="button" data-pccol="cls" title="What the survey classed each point as">Class</button><button type="button" data-pccol="z" title="Height above sea level">Elevation</button><button type="button" data-pccol="tree" title="Each tree its own colour, as found from the points">Trees</button></span>
     <label>Height × <input type="range" id="pcvExag" min="1" max="5" step="0.5" value="1"><span id="pcvExagVal">1×</span></label>
@@ -385,8 +386,8 @@ dialog::backdrop { background: rgba(0,0,0,0.45); }
   <div class="about">
     <h2>HowTall? web</h2>
     <p>The computer version of <a href="../">HowTall?</a>: tree heights over a whole block, from the LiDAR survey of that ground, published by Toitū Te Whenua LINZ. New Zealand only, wherever LINZ has a 1 m surface model.</p>
-    <h3>Circle or drawn area</h3>
-    <p><strong>Circle</strong>: click the map and HowTall? reads a circle round the spot, 10 to 500 m radius (up to about 78 ha). <strong>Draw an area</strong>: the drawing tools are occurd.'s, on the map beside the panel. Draw round a block with the area button (click the corners; the length of each side shows as you go; finish by clicking the first corner, double-clicking or Finish) or the rectangle button (click and drag), up to 100 ha. The shape then stays editable: drag its corners, or the middle handles to add a corner, and press Read heights. Edit area opens a shape you've read for changing and reading again.</p>
+    <h3>A click, or a drawn shape</h3>
+    <p><strong>Click the map</strong> and HowTall? reads a circle round the spot, its radius set by <strong>Click radius</strong> in the panel (10 to 500 m, up to about 78 ha). Or draw a shape with the buttons on the map beside the panel (occurd.'s drawing tools, with a circle added): the <strong>area</strong> button (click the corners; the length of each side shows as you go; finish by clicking the first corner, double-clicking or Finish), the <strong>rectangle</strong> button (click and drag), up to 100 ha, or the <strong>circle</strong> button (click the middle and drag out the radius, up to 500 m). The shape then stays editable: drag its corners (the middle handles add a corner), or a circle's edge or middle, and press Read heights. Edit shape opens a shape you've read for changing and reading again.</p>
     <p><strong>Measure</strong>: the ruler and area buttons under the drawing tools are occurd.'s measure tools: a distance (in m or km) or an area (in ha, with its perimeter). Measurements stay on the map until you click them, and don't read any heights. <strong>Heights</strong>, top right, sets how strongly the height colours cover the map.</p>
     <p><strong>Sharing</strong>: once an area or circle is read, the page's address is a link to it, and <strong>Share this area</strong> copies that link. Whoever opens it gets the same shape read afresh, with their own colours and marks (marks aren't in the link). The shape is in the part of the address after the #, which browsers never send to a server.</p>
     <p>You get the tallest tree, the number of separate trees over 5 m, the ten tallest (click one to go to it), how much of the area is in each height class, and its mean canopy height. The tallest tree is marked pink, the other tall tops green, and trees that stand out get a small dot: one that rises at least 3 m (or a tenth of its height) above the canopy round it, like an emergent over the forest or a lone tree in a paddock. Click a dot to see its height. Two tops count as separate trees only if the canopy dips between them by at least 2 m, or a quarter of the shorter tree's height, so the bumps on one broad crown count once.</p>
@@ -395,7 +396,7 @@ dialog::backdrop { background: rgba(0,0,0,0.45); }
     <p>Downloads come as <strong>CSV</strong> (for a spreadsheet) or <strong>KML</strong> (for Google Earth, QGIS, ArcGIS or a GPS app): choose with the switch beside them. In the KML each tree is a point carrying the same details as the CSV; marked trees are pink rings labelled with their names, trees at or over the pink height are pink, the rest dark green, and the area read is drawn as an outline. <strong>All trees</strong> gives every tree over 5 m in the area; <strong>Tall trees only</strong> only those at or over the pink height. Each row has the tree's height, how far it rises above the canopy round it, the ground under it, and where it is: NZTM2000 easting and northing (EPSG:2193, the middle of the 1 m cell holding its top) and latitude/longitude. The tree count is from the LiDAR's crown tops, so trees under a taller canopy are missed and a big spreading crown can count as two.</p>
     <p>Where an area is covered by more than one survey, the newest is used, and the gaps it leaves are filled from older ones; the line under the result names each survey used.</p>
     <h3>Point cloud</h3>
-    <p>The <strong>Point cloud</strong> tab shows the LiDAR itself, every return of every pulse, rather than the 1 m grids the heights come from: the ground, the understorey and the canopy, in 3D. Click the map for a circle (10 to 150 m radius, set under Circle) or draw an area, up to 10 ha. HowTall? lists the surveys with points there, newest first (pick another to see an older one), and says how big the download is before anything is read. Each tile's points are stored by flight line, not by place, so even a small area needs a good share of a tile: a hectare is usually 20 to 60 MB. Over 100 MB it warns first; over 1.5 GB it won't load. With more than 8 million points it keeps an even share of them, so the 3D view keeps up. <strong>Use the area read for heights</strong> takes the Heights tab's circle or area, when it's small enough.</p>
+    <p>The <strong>Point cloud</strong> tab shows the LiDAR itself, every return of every pulse, rather than the 1 m grids the heights come from: the ground, the understorey and the canopy, in 3D. Click the map for a circle (10 to 150 m radius, set by Click radius), or draw a circle (up to 150 m radius), area or rectangle (up to 10 ha) with the buttons on the map. HowTall? lists the surveys with points there, newest first (pick another to see an older one), and says how big the download is before anything is read. Each tile's points are stored by flight line, not by place, so even a small area needs a good share of a tile: a hectare is usually 20 to 60 MB. Over 100 MB it warns first; over 1.5 GB it won't load. With more than 8 million points it keeps an even share of them, so the 3D view keeps up. <strong>Use the area read for heights</strong> takes the Heights tab's circle or area, when it's small enough.</p>
     <p>In 3D, drag to turn, right-drag (or two fingers) to move, scroll or pinch to zoom. Colour the points by <strong>Height</strong> above the ground, <strong>True colour</strong> (where the survey photographed it), <strong>Class</strong> (what the survey classed each point as), <strong>Elevation</strong> or <strong>Trees</strong>, each tree found its own colour, no two touching crowns the same. <strong>Height ×</strong> stretches it upwards, <strong>Points</strong> sets their size, and <strong>Dark</strong> the background. Click a point for its height above the ground and above sea level, and the height and crown of its tree. Trees are found from the points alone (after Dalponte &amp; Coomes 2016): best on trees with their own crowns, like pines, emergents and trees in the open; in an even native canopy, touching crowns can be read as one tree, or one broad crown as two. <strong>Trees found in the points</strong> downloads them as CSV or KML, each with its height (its highest return), crown area and where it is. The point cloud reader, the ground and the tree finding are inferrd.'s; the 3D view is Louped's.</p>
     <h3>Aerial, Ground and Topo</h3>
     <p><strong>Aerial</strong> shows the photo with tree heights coloured over it. <strong>Ground</strong> takes away the photo and the trees: inside the circle it shows the bare earth from the LiDAR's ground model at 1 m, shaded as if lit from the north-west, so tracks, streams, slips and old earthworks under the canopy show up. Outside the circle is Esri's much coarser world hillshade, for context. <strong>Topo</strong> is LINZ's NZ Topo50 map (contours, tracks, huts) with the tree heights coloured over it; zoomed well out it's OpenTopoMap.</p>
@@ -417,7 +418,7 @@ dialog::backdrop { background: rgba(0,0,0,0.45); }
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.js"></script>
 <script src="../icons.js"></script>
 <script>
-const VERSION = '0.21.0';
+const VERSION = '0.22.0';
 document.getElementById('ver').textContent = 'v' + VERSION;
 document.getElementById('aboutVer').textContent = 'Version ' + VERSION;
 
@@ -1072,24 +1073,10 @@ const fmtHa = (m2) => { const ha = m2 / 1e4; return (ha < 10 ? ha.toFixed(1) : M
 const radiusText = () => radius + ' m · ' + fmtHa(Math.PI * radius * radius);
 $('radiusOut').textContent = radiusText();
 $('radius').addEventListener('input', (e) => { radius = Number(e.target.value); $('radiusOut').textContent = radiusText(); });
-$('radius').addEventListener('change', () => { try { localStorage.setItem('howtall.web.radius', radius); } catch (e) {} if (last && last.kind !== 'area') measure(last.lon, last.lat, last.kind, last.acc); });
+$('radius').addEventListener('change', () => { try { localStorage.setItem('howtall.web.radius', radius); } catch (e) {} if (last && !last.drawn) measure(last.lon, last.lat, last.kind, last.acc); });
 
-// Circle, or an area drawn on the map.
-let mode = 'circle';
-try { if (localStorage.getItem('howtall.web.mode') === 'area') mode = 'area'; } catch (e) {}
-function setMode(v) {
-  mode = v;
-  try { localStorage.setItem('howtall.web.mode', v); } catch (e) {}
-  document.querySelectorAll('.mode button').forEach(b => { const on = b.dataset.mode === mode; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
-  $('radiusRow').classList.toggle('show', mode === 'circle');
-  $('pcRadiusRow').classList.toggle('show', mode === 'circle');
-  $('areaRow').classList.toggle('show', mode === 'area');
-  if (mode === 'circle') { stopDrawing(); dropPending(); }
-  syncAreaRow();
-}
-document.querySelectorAll('.mode button').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
 // Heights, or Point cloud: each keeps its own shape and result; the drawing
-// tools and the Circle | Draw an area switch serve both.
+// tools on the map serve both.
 let tab = 'heights';
 function setTab(v) {
   if (v === tab) return;
@@ -1104,12 +1091,14 @@ document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click
 // The tab's shape (the last read, or the point cloud's), and its size limit.
 const shapeNow = () => tab === 'cloud' ? (typeof pc !== 'undefined' ? pc.info : null) : last;
 const areaMaxHa = () => tab === 'cloud' ? PC_AREA_MAX_HA : AREA_MAX_HA;
+const circleMaxM = () => tab === 'cloud' ? PC_R_MAX : R_MAX;
 
-/* ---------- drawing an area: occurd.'s tools ----------
+/* ---------- drawing a shape: occurd.'s tools, and a circle ----------
    Leaflet.draw's polygon and rectangle (the toolbar on the map, as in
-   occurd.), with the length of each side shown as it's drawn. A finished
-   shape stays editable (dashed, corners to drag) until Read heights, and
-   a shape already read can be opened again with Edit area. The measure
+   occurd.), with the length of each side shown as it's drawn, and its
+   circle (click the middle and drag out the radius). A finished shape
+   stays editable (dashed, corners or edge to drag) until Read heights, and
+   a shape already read can be opened again with Edit shape. The measure
    tools (distance, area) are occurd.'s own measure.js, loaded at the end. */
 const SHAPE = { color: '#ff1f9e', fillColor: '#ff1f9e', fillOpacity: 0.08, weight: 3 };
 L.drawLocal.draw.handlers.polygon.tooltip.start = 'Click to start drawing.';
@@ -1118,6 +1107,9 @@ L.drawLocal.draw.handlers.polygon.tooltip.end = 'Click the first corner or doubl
 L.drawLocal.draw.handlers.rectangle.tooltip.start = 'Click and drag to draw a rectangle.';
 L.drawLocal.draw.toolbar.buttons.polygon = 'Draw an area';
 L.drawLocal.draw.toolbar.buttons.rectangle = 'Draw a rectangle';
+L.drawLocal.draw.toolbar.buttons.circle = 'Draw a circle';
+L.drawLocal.draw.handlers.circle.tooltip.start = 'Click the middle and drag out the radius.';
+L.drawLocal.draw.handlers.circle.radius = 'Radius';
 const editGroup = L.featureGroup().addTo(map);
 const drawControl = new L.Control.Draw({
   position: 'topleft',
@@ -1125,36 +1117,50 @@ const drawControl = new L.Control.Draw({
   draw: {
     polygon: { shapeOptions: SHAPE, showArea: false, allowIntersection: false },
     rectangle: { shapeOptions: SHAPE, showArea: false },
-    polyline: false, circle: false, circlemarker: false, marker: false
+    circle: { shapeOptions: SHAPE, showRadius: true, metric: true },
+    polyline: false, circlemarker: false, marker: false
   }
 }).addTo(map);
 const polyHandler = () => drawControl._toolbars.draw._modes.polygon.handler;
 const measuring = () => !!(window.LMeasure && LMeasure.isMeasuring());
-let drawing = null;   // the Leaflet.draw handler of an area being drawn
+let drawing = null;   // the Leaflet.draw handler of a shape being drawn
+let drawType = '';    // its kind: polygon, rectangle or circle
 let pending = null;   // a drawn area waiting to be read: editable
 let drawEndedAt = 0;  // a click straight after finishing a shape isn't a new click
 const latlngsOf = (layer) => { const r = layer.getLatLngs(); return Array.isArray(r[0]) ? r[0] : r; };
 const areaOf = (lls) => lls.length < 3 ? 0 : polyArea(lls.map(q => toNztm(q.lng, q.lat)));
+const isCircle = (layer) => layer instanceof L.Circle;
 // What the area row shows: its buttons and a line on the shape so far.
 function syncAreaRow(mouse) {
   const shp = shapeNow(), maxHa = areaMaxHa(), readWord = tab === 'cloud' ? 'Use this area' : 'Read heights';
-  const st = drawing ? 'drawing' : pending ? 'pending' : shp && shp.kind === 'area' ? 'read' : 'idle';
+  const st = drawing ? 'drawing' : pending ? 'pending' : shp && shp.drawn ? 'read' : 'idle';
+  $('areaRow').classList.toggle('show', st !== 'idle');
   $('areaRead').textContent = readWord;
-  const show = { areaFinish: st === 'drawing', areaUndo: st === 'drawing', areaCancel: st === 'drawing', areaRead: st === 'pending', areaEdit: st === 'read', areaClear: st === 'pending' || st === 'read' };
+  const poly = st === 'drawing' && drawType === 'polygon', circ = pending ? isCircle(pending) : drawType === 'circle', maxR = circleMaxM();
+  const show = { areaFinish: poly, areaUndo: poly, areaCancel: st === 'drawing', areaRead: st === 'pending', areaEdit: st === 'read', areaClear: st === 'pending' || st === 'read' };
   Object.entries(show).forEach(([id, on]) => { $(id).hidden = !on; });
   $('areaHint').textContent = {
-    idle: 'Draw round a block with the area or rectangle button on the map, or just start clicking the map. Up to ' + maxHa + ' ha.',
-    drawing: 'Click to put down corners. Click the first corner, double-click or Finish to close it. Backspace takes the last corner off; Esc stops.',
-    pending: 'Drag the corners to adjust it (the middle handles add corners), then ' + readWord + '.',
-    read: 'Edit area to change the shape and ' + (tab === 'cloud' ? 'use' : 'read') + ' it again.'
+    idle: '',
+    drawing: drawType === 'circle' ? 'Click the middle and drag out the radius, up to ' + maxR + ' m. Esc stops.'
+      : drawType === 'rectangle' ? 'Click a corner and drag to the opposite one, up to ' + maxHa + ' ha. Esc stops.'
+      : 'Click to put down corners. Click the first corner, double-click or Finish to close it, up to ' + maxHa + ' ha. Backspace takes the last corner off; Esc stops.',
+    pending: (circ ? 'Drag the edge to change the radius, or the middle to move it' : 'Drag the corners to adjust it (the middle handles add corners)') + ', then ' + readWord + '.',
+    read: 'Edit shape to change it and ' + (tab === 'cloud' ? 'use' : 'read') + ' it again.'
   }[st];
+  const live = $('areaLive');
+  if (pending && isCircle(pending)) {
+    const r = Math.round(pending.getRadius()), over = r > maxR;
+    live.textContent = 'Radius ' + r + ' m · ' + fmtHa(Math.PI * r * r) + (over ? ' — over the ' + maxR + ' m limit' : '');
+    live.classList.toggle('over', over);
+    return;
+  }
   let lls = [];
   if (drawing && drawing._markers) { lls = drawing._markers.map(m => m.getLatLng()); if (mouse) lls = [...lls, mouse]; }
   else if (pending) lls = latlngsOf(pending);
-  const a = window.proj4 && lls.length >= 3 ? areaOf(lls) : 0, live = $('areaLive');
-  live.textContent = st === 'drawing' || st === 'pending' ? (drawing ? (drawing._markers ? drawing._markers.length : 0) + ' corners' : latlngsOf(pending).length + ' corners') + (a ? ' · ' + fmtHa(a) : '') + (a > maxHa * 1e4 ? ' — over the ' + maxHa + ' ha limit' : '') : '';
+  const a = window.proj4 && lls.length >= 3 ? areaOf(lls) : 0;
+  live.textContent = (poly || st === 'pending') ? (drawing ? (drawing._markers ? drawing._markers.length : 0) + ' corners' : latlngsOf(pending).length + ' corners') + (a ? ' · ' + fmtHa(a) : '') + (a > maxHa * 1e4 ? ' — over the ' + maxHa + ' ha limit' : '') : '';
   live.classList.toggle('over', a > maxHa * 1e4);
-  if (st === 'drawing') { $('areaFinish').disabled = !(drawing._markers && drawing._markers.length >= 3); $('areaUndo').disabled = !(drawing._markers && drawing._markers.length); }
+  if (poly) { $('areaFinish').disabled = !(drawing._markers && drawing._markers.length >= 3); $('areaUndo').disabled = !(drawing._markers && drawing._markers.length); }
 }
 function startDrawing(first) {
   const h = polyHandler();
@@ -1178,35 +1184,43 @@ function makePending(layer) {
   pending.on('edit', () => syncAreaRow());
   syncAreaRow();
 }
-// Read the area waiting: after the size checks.
+// Read the shape waiting: after the size checks.
 function readPending() {
   if (!pending) return;
+  const say = (t) => { $('areaLive').textContent = t; $('areaLive').classList.add('over'); };
+  if (isCircle(pending)) {
+    const c = pending.getLatLng(), r = Math.round(pending.getRadius()), maxR = circleMaxM();
+    if (r > maxR) return say('That\'s ' + r + ' m: ' + maxR + ' m radius at most' + (tab === 'cloud' ? ' for a point cloud' : '') + '. Drag the edge in, or Clear and draw again.');
+    if (r < R_MIN) return say('That\'s only ' + r + ' m: ' + R_MIN + ' m radius at least. Drag the edge out.');
+    dropPending();
+    if (tab === 'cloud') pcCircle(c.lng, c.lat, r); else measure(c.lng, c.lat, 'tap', null, r);
+    return;
+  }
   const lls = latlngsOf(pending).slice(), pts = lls.map(q => toNztm(q.lng, q.lat));
   const a = polyArea(pts), box = regionBox({ kind: 'poly', pts });
-  const say = (t) => { $('areaLive').textContent = t; $('areaLive').classList.add('over'); };
   if (a > areaMaxHa() * 1e4) return say('That\'s ' + fmtHa(a) + ': ' + areaMaxHa() + ' ha at most' + (tab === 'cloud' ? ' for a point cloud' : '') + '. Drag the corners in, or Clear and draw again.');
   if (box[2] - box[0] > BOX_MAX_M || box[3] - box[1] > BOX_MAX_M) return say('Too long and thin: keep it within ' + (BOX_MAX_M / 1000) + ' km either way.');
   dropPending();
   if (tab === 'cloud') pcArea(lls, pts); else measureArea(lls, pts);
 }
-// Open the area just read for editing again.
+// Open the shape just read for editing again.
 function editRead() {
   const shp = shapeNow();
-  if (!shp || shp.kind !== 'area') return;
-  makePending(L.polygon(shp.lls));
+  if (!shp || !shp.drawn) return;
+  makePending(shp.kind === 'area' ? L.polygon(shp.lls) : L.circle([shp.lat, shp.lon], { radius: shp.reach }));
 }
 map.on(L.Draw.Event.DRAWSTART, (e) => {
   if (!measuring()) {
     drawing = e.handler || polyHandler();
-    if (mode !== 'area') setMode('area');
+    drawType = e.layerType || 'polygon';
     dropPending();
   }
-  startDistLabels(measuring() ? LMeasure.handler() : drawing, e.layerType === 'rectangle');
+  startDistLabels(measuring() ? LMeasure.handler() : drawing, e.layerType !== 'polygon');
   map.doubleClickZoom.disable();
   syncAreaRow();
 });
 map.on(L.Draw.Event.DRAWSTOP, () => {
-  drawing = null; drawEndedAt = Date.now();
+  drawing = null; drawType = ''; drawEndedAt = Date.now();
   clearDistLabels();
   map.doubleClickZoom.enable();
   syncAreaRow();
@@ -1373,11 +1387,7 @@ map.on('click', (e) => {
   if (Date.now() - popupClosedAt < 300 || (map._popup && map._popup.isOpen())) return; // a click off a popup just closes it
   const i = tab === 'cloud' ? -1 : treeNear(e.containerPoint);
   if (i >= 0) { pickTree(i); return; }
-  if (mode === 'area') {
-    // With a shape waiting to be read, a stray click leaves it be.
-    if (!pending) startDrawing(e.latlng);
-    return;
-  }
+  if (pending) return; // a shape waiting to be read: a stray click leaves it be
   if (tab === 'cloud') pcCircle(e.latlng.lng, e.latlng.lat);
   else measure(e.latlng.lng, e.latlng.lat, 'tap');
 });
@@ -1454,20 +1464,20 @@ function clearResult() {
 }
 
 // A circle round a clicked spot (or the GPS position).
-function measure(lon, lat, kind, acc) {
+function measure(lon, lat, kind, acc, r) {
   if (lon < NZ_BBOX[0] || lon > NZ_BBOX[2] || lat < NZ_BBOX[1] || lat > NZ_BBOX[3]) {
     clearResult(); setStatus('No LiDAR here. HowTall? uses LINZ\'s LiDAR, which covers New Zealand only.', true); return;
   }
   // From GPS, at least as wide as the GPS could be out.
-  const reach = kind === 'gps' ? Math.min(R_MAX, Math.max(radius, Math.ceil(acc || 0))) : radius;
+  const reach = r || (kind === 'gps' ? Math.min(R_MAX, Math.max(radius, Math.ceil(acc || 0))) : radius);
   readRegion(() => {
     const [x, y] = toNztm(lon, lat);
     return { kind: 'circle', cx: x, cy: y, r: reach };
-  }, { lon, lat, kind, acc, reach }, L.latLng(lat, lon).toBounds(reach * 2.2));
+  }, { lon, lat, kind, acc, reach, drawn: !!r }, L.latLng(lat, lon).toBounds(reach * 2.2));
 }
 // A drawn area: lls in lon/lat for the map, pts in NZTM.
 function measureArea(lls, pts) {
-  readRegion(() => ({ kind: 'poly', pts }), { kind: 'area', lls }, L.latLngBounds(lls).pad(0.05));
+  readRegion(() => ({ kind: 'poly', pts }), { kind: 'area', lls, drawn: true }, L.latLngBounds(lls).pad(0.05));
 }
 async function readRegion(makeRegion, info, bounds) {
   clearResult();
@@ -1805,7 +1815,7 @@ $('marksCsv').addEventListener('click', () => {
 });
 $('marksFmt').outerHTML = fmtSwitch();
 libs.then(() => { drawMarks(); listMarks(); });
-setMode(mode);
+syncAreaRow();
 
 /* ---------- sharing an area ----------
    The area read is kept in the page's address, after the #, so the
@@ -1860,14 +1870,10 @@ function openLink() {
       if (m[1] === 'c') {
         const [lat, lon, r] = decodeURIComponent(m[2]).split(',').map(Number);
         if (!(isFinite(lat) && isFinite(lon) && r > 0)) throw new Error('bad circle');
-        setMode('circle');
-        radius = Math.min(R_MAX, Math.max(R_MIN, Math.round(r / 10) * 10));
-        $('radius').value = radius; $('radiusOut').textContent = radiusText();
-        measure(lon, lat, 'tap');
+        measure(lon, lat, 'tap', null, Math.min(R_MAX, Math.max(R_MIN, Math.round(r))));
       } else {
         const lls = decPolyline(decodeURIComponent(m[2]));
         if (lls.length < 3) throw new Error('bad area');
-        setMode('area');
         makePending(L.polygon(lls));
         map.fitBounds(pending.getBounds(), { paddingTopLeft: [window.innerWidth >= 640 ? 430 : 12, 70], paddingBottomRight: [12, 12] });
         readPending(); // the same size checks as one drawn here
@@ -2561,16 +2567,17 @@ $('pcRadiusOut').textContent = pcRadiusText();
 $('pcRadius').addEventListener('input', (e) => { pcRadius = Number(e.target.value); $('pcRadiusOut').textContent = pcRadiusText(); });
 $('pcRadius').addEventListener('change', () => {
   try { localStorage.setItem('howtall.web.pcRadius', pcRadius); } catch (e) {}
-  if (pc.info && pc.info.kind !== 'area' && !pc.busy) pcCircle(pc.info.lon, pc.info.lat);
+  if (pc.info && !pc.info.drawn && !pc.busy) pcCircle(pc.info.lon, pc.info.lat);
 });
 const pcSay = (text, kind) => { pc.msg = text ? { text, kind: kind || 'busy' } : null; pcRender(); };
 
 // A circle round a click, or a drawn area (lls on the map, pts in NZTM).
-function pcCircle(lon, lat) {
+function pcCircle(lon, lat, r) {
   if (lon < NZ_BBOX[0] || lon > NZ_BBOX[2] || lat < NZ_BBOX[1] || lat > NZ_BBOX[3]) { pcClear(); pcSay('No LiDAR here: LINZ\'s surveys cover New Zealand only.', 'err'); return; }
-  libs.then(() => { const [x, y] = toNztm(lon, lat); pcSetShape({ kind: 'circle', cx: x, cy: y, r: pcRadius }, { kind: 'tap', lon, lat, reach: pcRadius }, L.latLng(lat, lon).toBounds(pcRadius * 2.4)); });
+  const reach = r || pcRadius;
+  libs.then(() => { const [x, y] = toNztm(lon, lat); pcSetShape({ kind: 'circle', cx: x, cy: y, r: reach }, { kind: 'tap', lon, lat, reach, drawn: !!r }, L.latLng(lat, lon).toBounds(reach * 2.4)); });
 }
-function pcArea(lls, pts) { pcSetShape({ kind: 'poly', pts }, { kind: 'area', lls }, L.latLngBounds(lls).pad(0.1)); }
+function pcArea(lls, pts) { pcSetShape({ kind: 'poly', pts }, { kind: 'area', lls, drawn: true }, L.latLngBounds(lls).pad(0.1)); }
 function pcSetShape(rg, info, bounds) {
   pc.run++; // a load still going stops
   pc.busy = false;
@@ -2804,7 +2811,7 @@ function pcRender() {
   const what = pc.info && pc.info.kind === 'area' ? 'area' : 'circle';
   let html = '';
   if (!pc.info) {
-    html += '<div class="hint">Every LiDAR return over a small patch, in 3D: ground, understorey and canopy, coloured by height, true colour, class or elevation, or each tree its own colour. Click the map for a circle (radius above), or choose Draw an area (up to ' + PC_AREA_MAX_HA + ' ha). Point clouds are big: a hectare is usually 20 to 60 MB, so start small.</div>';
+    html += '<div class="hint">Every LiDAR return over a small patch, in 3D: ground, understorey and canopy, coloured by height, true colour, class or elevation, or each tree its own colour. Click the map for a circle (Click radius, above), or draw a circle (up to ' + PC_R_MAX + ' m radius), area or rectangle (up to ' + PC_AREA_MAX_HA + ' ha) with the buttons on the map. Point clouds are big: a hectare is usually 20 to 60 MB, so start small.</div>';
     // The circle or area read on the Heights tab, if it's small enough.
     if (last && lastResult) {
       const m2 = lastResult.st.n;
@@ -2843,8 +2850,9 @@ $('pcResult').addEventListener('click', (e) => {
   else if (id === 'pcClearBtn') pcClear();
   else if (id === 'pcUseHeights' && lastResult) {
     const rg = lastResult.rg;
-    if (rg.kind === 'poly') { setMode('area'); pcArea(last.lls, rg.pts); }
-    else { setMode('circle'); pcSetShape({ kind: 'circle', cx: rg.cx, cy: rg.cy, r: rg.r }, { kind: 'tap', lon: last.lon, lat: last.lat, reach: rg.r }, L.latLng(last.lat, last.lon).toBounds(rg.r * 2.4)); }
+    if (rg.kind === 'poly') pcArea(last.lls, rg.pts);
+    else if (rg.r <= PC_R_MAX) pcCircle(last.lon, last.lat, rg.r);
+    else pcSetShape({ kind: 'circle', cx: rg.cx, cy: rg.cy, r: rg.r }, { kind: 'tap', lon: last.lon, lat: last.lat, reach: rg.r, drawn: true }, L.latLng(last.lat, last.lon).toBounds(rg.r * 2.4));
   }
 });
 // Every tree found in the points, tallest first.
@@ -3015,6 +3023,7 @@ function pcViewerDrop() {
 }
 $('pcvInfo').addEventListener('click', ev => { if (ev.target.closest('.v3d-info-x')) $('pcvInfo').hidden = true; });
 $('pcvClose').addEventListener('click', pcClose);
+$('pcvReBtn').addEventListener('click', () => $('re').showModal());
 document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !$('pcv').hidden) pcClose(); });
 document.querySelectorAll('[data-pccol]').forEach(b => b.addEventListener('click', () => { if (b.disabled || pcv.col === b.dataset.pccol) return; pcv.col = b.dataset.pccol; pcvSync(); pcvPaint(); }));
 $('pcvExag').addEventListener('input', ev => { pcv.exag = Number(ev.target.value); $('pcvExagVal').textContent = pcv.exag + '×'; if (pcvView) pcvView.group.scale.y = pcv.exag; });

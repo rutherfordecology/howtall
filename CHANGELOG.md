@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.22.0 — 2026-12-09
+
+- HowTall? web: the Circle | Draw an area switch is gone. A click on the map reads a circle at the Click radius, as before, and the drawing tools on the map (area, rectangle and now a circle) draw a shape on either tab, with no switch first.
+- The new circle button: click the middle and drag out the radius (shown as you drag). It stays editable like the other shapes (drag the edge or the middle), then Read heights or Use this area. Up to 500 m radius on Heights, 150 m on Point cloud. Edit shape (was Edit area) reopens a drawn circle too.
+- The 3D point cloud view carries the Rutherford Ecology brand top left, as the map does (HowTall? web, by Rutherford ecology); clicking it opens the Rutherford Ecology menu (website and other apps).
+- The Finish, Undo and Cancel row shows only while a shape is being drawn, waiting or read; a circle drawn this way isn't re-read when the Click radius changes. A shared circle link keeps its own radius instead of moving the Click radius slider.
+
 ## 0.21.0 — 2026-12-09
 
 - HowTall? web: a Point cloud tab, beside Heights. Click the map for a circle (10–150 m radius, 30 m to start) or draw an area up to 10 ha, and it shows every LiDAR return over it in 3D: ground, understorey and canopy. Copied from inferrd.'s Point cloud tab (reading the LAZ files in parts, the ground, the trees found from the points) and Louped's point cloud viewer, with Louped's options: colour by Height, True colour, Class, Elevation or Trees (each tree its own colour), Height ×, point size and Dark. Click a point for its height above the ground, and the tree's height and crown. No website export.
