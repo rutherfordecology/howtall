@@ -12,7 +12,7 @@ Height = DSM − DEM from the same LINZ survey, 1 m grid, power lines and pylons
 
 `web/index.html` is a computer version (howtall.rutherfordecology.co.nz/web/): a circle up to 500 m radius, or an area drawn on the map up to 100 ha (and 2.5 km either way). It counts trees over 5 m, gives height classes and the ten tallest, and downloads every tree as CSV. Where the newest survey leaves gaps, up to two older surveys fill them. It reads the same COG blocks as the phone app (roughly 5–15 MB for 100 ha) and shares its code by copy, not by import, so a fix to the height maths needs making in both files.
 
-Its **Point cloud** tab (v0.21.0) shows every LiDAR return over a circle (up to 150 m radius) or an area up to 10 ha in 3D. It reads LAZ chunks from OpenTopography's public copy of LINZ's surveys (`opentopography.s3.sdsc.edu/pc-bulk/`, survey list from `portal.opentopography.org/API/otCatalog`), with inferrd.'s point cloud reader and tree finding and Louped's viewer, copied in, not shared: fixes to either need making here too.
+Its **Point cloud** tab (v0.21.0) shows every LiDAR return over a circle (up to 150 m radius) or an area up to 10 ha in 3D. It reads LAZ chunks from OpenTopography's public copy of LINZ's surveys (`opentopography.s3.sdsc.edu/pc-bulk/`, survey list from `portal.opentopography.org/API/otCatalog`), with inferrd.'s point cloud reader and tree finding and Louped's viewer, copied in, not shared: fixes to either need making here too. The **Transect** tab (v0.24.0) uses the same reader on a strip along a drawn line and draws it side on, on a 2D canvas (`tsProfile`, `tsDraw`).
 
 ## Data use
 

@@ -155,6 +155,11 @@ button.bmc { border: 0; background: none; font-family: var(--font); cursor: poin
 .status.err { color: #b3261e; }
 .spin { display: inline-block; width: 12px; height: 12px; border: 2px solid var(--rule); border-top-color: var(--base); border-radius: 50%; animation: s 0.8s linear infinite; vertical-align: -1px; margin-right: 6px; }
 @keyframes s { to { transform: rotate(360deg); } }
+/* Getting data: over the map, top middle */
+.busy { position: fixed; z-index: 1100; top: calc(var(--safe-t) + 64px); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; background: var(--bg); color: var(--text); box-shadow: 0 2px 10px rgba(0,0,0,0.35); padding: 8px 14px 8px 10px; font-size: 13.5px; line-height: 1.3; max-width: min(440px, calc(100vw - 24px)); pointer-events: none; }
+.busy[hidden] { display: none; }
+.busy-spin { flex-shrink: 0; width: 22px; height: 22px; border: 3px solid var(--rule); border-top-color: var(--base); border-right-color: var(--base); border-radius: 50%; animation: s 0.8s linear infinite; }
+@media (min-width: 640px) { .busy { top: 84px; left: calc(50% + 206px); max-width: min(440px, calc(100vw - 460px)); } }
 .legend { margin: 8px 0 2px; }
 .legend .ramp { height: 8px; background: linear-gradient(90deg, #440154 0%, #3b528b 25%, #21918c 50%, #5ec962 75%, #fde725 100%); }
 .legend .ticks { display: flex; justify-content: space-between; font-size: 11px; color: var(--grey); margin-top: 2px; }
@@ -234,6 +239,16 @@ dialog::backdrop { background: rgba(0,0,0,0.45); }
 .pc-surveys button.on span:last-child { color: rgba(255,255,255,0.8); }
 .pc-surveys button:disabled { opacity: 0.6; cursor: default; }
 .status.pc-warn { color: #9a5b00; }
+/* Transect: only the line tool on the map; the other tabs, every tool but the line. */
+body[data-tab="transect"] .leaflet-draw-draw-polygon, body[data-tab="transect"] .leaflet-draw-draw-rectangle, body[data-tab="transect"] .leaflet-draw-draw-circle { display: none !important; }
+body:not([data-tab="transect"]) .leaflet-draw-draw-polyline { display: none !important; }
+.ts-width { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13.5px; margin: 2px 0 8px; }
+.ts-width .seg button { min-height: 32px; padding: 0 12px; font-size: 13px; }
+.area-row.show ~ #pcResult .hint { display: none; }
+.ts-ab { background: #ffd23f; color: #111; font: 700 12px var(--font); width: 20px; height: 20px; display: grid; place-items: center; border-radius: 50%; box-shadow: 0 1px 3px rgba(0,0,0,.5); }
+.v3d-bar .btn.ghost { background: var(--wash); color: var(--text); }
+#tsvView { cursor: crosshair; }
+#tsvView canvas { touch-action: none; }
 .status.pc-ok { color: var(--text); }
 /* The 3D view (Louped's point cloud viewer) */
 .v3d { position: fixed; inset: 0; z-index: 3000; background: var(--bg); color: var(--text); display: flex; flex-direction: column; }
@@ -281,10 +296,13 @@ dialog::backdrop { background: rgba(0,0,0,0.45); }
   </div>
 </div>
 
+<div class="busy" id="busy" hidden role="status" aria-live="polite"><span class="busy-spin"></span><span id="busyText">Getting data…</span></div>
+
 <div class="panel" id="panel">
   <div class="tabs seg" role="tablist" aria-label="Tab">
     <button type="button" role="tab" data-tab="heights" class="on" aria-selected="true">Heights</button>
     <button type="button" role="tab" data-tab="cloud" aria-selected="false" title="Every LiDAR return over a small patch, in 3D">Point cloud</button>
+    <button type="button" role="tab" data-tab="transect" aria-selected="false" title="Draw a line: the LiDAR along it, side on, with the ground">Transect</button>
   </div>
   <div class="area-row" id="areaRow">
     <div id="areaHint">Click the map to put down corners. Double-click, or click the first corner, to finish. Backspace takes the last corner off; Esc stops. Up to 100 ha.</div>
@@ -324,6 +342,25 @@ dialog::backdrop { background: rgba(0,0,0,0.45); }
   </div>
   <div class="v3d-view" id="pcvView"><div class="v3d-msg" id="pcvMsg" hidden></div><div class="v3d-info" id="pcvInfo" hidden></div></div>
   <div class="v3d-foot"><div id="pcvKey" class="pcv-key"></div><div id="pcvFoot"></div></div>
+</div>
+
+<div class="v3d" id="tsv" hidden role="dialog" aria-label="Transect">
+  <div class="v3d-bar">
+    <div class="brand pcv-brand">
+      <div class="brand-name"><span data-icon="tree" data-icon-size="18"></span>HowTall? <small style="font-size:13px;opacity:.85;margin-left:0">web</small></div>
+      <button class="brand-by" id="tsvReBtn" type="button" aria-haspopup="dialog">by <strong>Rutherford</strong> <em>ecology</em><span data-icon="chevron-down" data-icon-size="13"></span></button>
+    </div>
+    <b id="tsvTitle">Transect</b>
+    <span class="seg" role="group" aria-label="Colour by"><button type="button" data-tscol="hag" title="Height above the ground">Height</button><button type="button" data-tscol="rgb" title="The colour photographed with the survey">True colour</button><button type="button" data-tscol="cls" title="What the survey classed each point as">Class</button><button type="button" data-tscol="z" title="Height above sea level">Elevation</button></span>
+    <label title="How much taller than true scale the heights are drawn">Height × <input type="range" id="tsvExag" min="0.5" max="10" step="0.5" value="1"><span id="tsvExagVal">fit</span></label>
+    <button class="btn ghost" type="button" id="tsvFit" title="Heights scaled to fill the window">Fit</button>
+    <label>Points <input type="range" id="tsvSize" min="1" max="6" step="0.5" value="2"><span id="tsvSizeVal">2</span></label>
+    <label><input type="checkbox" id="tsvDark"> Dark</label>
+    <button class="btn ghost" type="button" id="tsvSave"><span data-icon="download" data-icon-size="15"></span>Save image</button>
+    <button class="btn" type="button" id="tsvClose">Close</button>
+  </div>
+  <div class="v3d-view" id="tsvView"><canvas id="tsvCanvas"></canvas><div class="v3d-info" id="tsvInfo" hidden></div></div>
+  <div class="v3d-foot"><div id="tsvKey" class="pcv-key"></div><div id="tsvFoot"></div></div>
 </div>
 
 <dialog id="re" class="re">
@@ -389,6 +426,9 @@ dialog::backdrop { background: rgba(0,0,0,0.45); }
     <h3>Point cloud</h3>
     <p>The <strong>Point cloud</strong> tab shows the LiDAR itself, every return of every pulse, rather than the 1 m grids the heights come from: the ground, the understorey and the canopy, in 3D. Click the map for a circle of 30 m radius, or draw a circle (up to 150 m radius), area or rectangle (up to 10 ha) with the buttons on the map. HowTall? lists the surveys with points there, newest first (pick another to see an older one), and says how big the download is before anything is read. Each tile's points are stored by flight line, not by place, so even a small area needs a good share of a tile: a hectare is usually 20 to 60 MB. Over 100 MB it warns first; over 1.5 GB it won't load. With more than 8 million points it keeps an even share of them, so the 3D view keeps up. <strong>Use the area read for heights</strong> takes the Heights tab's circle or area, when it's small enough.</p>
     <p>In 3D, drag to turn, right-drag (or two fingers) to move, scroll or pinch to zoom. Colour the points by <strong>Height</strong> above the ground, <strong>True colour</strong> (where the survey photographed it), <strong>Class</strong> (what the survey classed each point as), <strong>Elevation</strong> or <strong>Trees</strong>, each tree found its own colour, no two touching crowns the same. <strong>Height ×</strong> stretches it upwards, <strong>Points</strong> sets their size, and <strong>Dark</strong> the background. Click a point for its height above the ground and above sea level, and the height and crown of its tree. Trees are found from the points alone (after Dalponte &amp; Coomes 2016): best on trees with their own crowns, like pines, emergents and trees in the open; in an even native canopy, touching crowns can be read as one tree, or one broad crown as two. <strong>Trees found in the points</strong> downloads them as CSV or KML, each with its height (its highest return), crown area and where it is. The point cloud reader, the ground and the tree finding are inferrd.'s; the 3D view is Louped's.</p>
+    <h3>Transect</h3>
+    <p>The <strong>Transect</strong> tab cuts a slice through the LiDAR along a line, side on. Click the map where it starts, then along it (each click bends it), and double-click or Finish to end it, up to 1 km; or use the line button on the map. The points within the <strong>Strip width</strong> (2, 5 or 10 m) are read from the same surveys as the Point cloud tab, and open in a window from A to B: distance along the transect across, height above sea level up, with the ground drawn as a dark line (from the survey's ground returns, gaps filled from round about). Colour the points by Height above the ground, True colour, Class or Elevation. Heights are scaled to fill the window (<strong>Fit</strong>, its stretch shown beside Height ×), or set your own with the slider. Scroll or pinch to zoom along it, drag to move, double-click to see all of it; click a point for its height above the ground and sea level and its distance from A. <strong>Save image</strong> downloads the picture as shown, with a title and the LiDAR credit; <strong>Profile (CSV)</strong> gives, a metre at a time along the line, where it is, the ground and the highest return there. <strong>View in 3D</strong> opens the strip in the 3D view.</p>
+    <p>While HowTall? is getting data, a spinning circle on the map says what it's doing.</p>
     <h3>Aerial, Ground and Topo</h3>
     <p><strong>Aerial</strong> shows the photo with tree heights coloured over it. <strong>Ground</strong> takes away the photo and the trees: inside the circle it shows the bare earth from the LiDAR's ground model at 1 m, shaded as if lit from the north-west, so tracks, streams, slips and old earthworks under the canopy show up. Outside the circle is Esri's much coarser world hillshade, for context. <strong>Topo</strong> is LINZ's NZ Topo50 map (contours, tracks, huts) with the tree heights coloured over it; zoomed well out it's OpenTopoMap.</p>
     <h3>How heights are worked out</h3>
@@ -409,7 +449,7 @@ dialog::backdrop { background: rgba(0,0,0,0.45); }
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.js"></script>
 <script src="../icons.js"></script>
 <script>
-const VERSION = '0.23.0';
+const VERSION = '0.24.0';
 document.getElementById('ver').textContent = 'v' + VERSION;
 document.getElementById('aboutVer').textContent = 'Version ' + VERSION;
 
@@ -729,8 +769,8 @@ async function getPatch(surveys, box, region, onStatus, isStale) {
 // polygon { kind: 'poly', pts: [[x, y], …] }, both in NZTM metres.
 function regionBox(rg) {
   if (rg.kind === 'circle') return [rg.cx - rg.r, rg.cy - rg.r, rg.cx + rg.r, rg.cy + rg.r];
-  const xs = rg.pts.map(q => q[0]), ys = rg.pts.map(q => q[1]);
-  return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+  const xs = rg.pts.map(q => q[0]), ys = rg.pts.map(q => q[1]), e = rg.kind === 'line' ? rg.w / 2 + 1 : 0;
+  return [Math.min(...xs) - e, Math.min(...ys) - e, Math.max(...xs) + e, Math.max(...ys) + e];
 }
 function inPoly(pts, x, y) {
   let inside = false;
@@ -745,6 +785,20 @@ const polyArea = (pts) => { let a = 0; for (let i = 0, j = pts.length - 1; i < p
 // is filled row by row (crossings sorted), not cell by cell.
 function regionMask(rg, g) {
   const m = new Uint8Array(g.W * g.H);
+  // A transect's strip: every cell touching it (the points are cut to the strip exactly later).
+  if (rg.kind === 'line') {
+    const reach = rg.w / 2 + 0.71;
+    for (let i = 1; i < rg.pts.length; i++) {
+      const [ax, ay] = rg.pts[i - 1], [bx, by] = rg.pts[i], dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy || 1;
+      const c0 = Math.max(0, Math.floor(Math.min(ax, bx) - reach - g.x0)), c1 = Math.min(g.W - 1, Math.ceil(Math.max(ax, bx) + reach - g.x0));
+      const r0 = Math.max(0, Math.floor(g.y1 - Math.max(ay, by) - reach)), r1 = Math.min(g.H - 1, Math.ceil(g.y1 - Math.min(ay, by) + reach));
+      for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
+        const x = g.x0 + c + 0.5, y = g.y1 - r - 0.5, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / L2));
+        if (Math.hypot(x - ax - t * dx, y - ay - t * dy) <= reach) m[r * g.W + c] = 1;
+      }
+    }
+    return m;
+  }
   for (let r = 0; r < g.H; r++) {
     const y = g.y1 - r - 0.5;
     if (rg.kind === 'circle') {
@@ -1067,14 +1121,16 @@ function setTab(v) {
   if (v === tab) return;
   tab = v;
   document.querySelectorAll('.tabs button').forEach(b => { const on = b.dataset.tab === tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
-  $('panel').classList.toggle('cloud', tab === 'cloud');
+  $('panel').classList.toggle('cloud', tab !== 'heights');
+  document.body.dataset.tab = tab;
   stopDrawing(); dropPending();
-  if (tab === 'cloud') pcRender();
+  if (tab !== 'heights') pcSwap(tab);
+  syncBusy();
   syncAreaRow();
 }
 document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => setTab(b.dataset.tab)));
 // The tab's shape (the last read, or the point cloud's), and its size limit.
-const shapeNow = () => tab === 'cloud' ? (typeof pc !== 'undefined' ? pc.info : null) : last;
+const shapeNow = () => tab !== 'heights' ? (typeof pc !== 'undefined' ? pc.info : null) : last;
 const areaMaxHa = () => tab === 'cloud' ? PC_AREA_MAX_HA : AREA_MAX_HA;
 const circleMaxM = () => tab === 'cloud' ? PC_R_MAX : R_MAX;
 
@@ -1095,6 +1151,10 @@ L.drawLocal.draw.toolbar.buttons.rectangle = 'Draw a rectangle';
 L.drawLocal.draw.toolbar.buttons.circle = 'Draw a circle';
 L.drawLocal.draw.handlers.circle.tooltip.start = 'Click the middle and drag out the radius.';
 L.drawLocal.draw.handlers.circle.radius = 'Radius';
+L.drawLocal.draw.toolbar.buttons.polyline = 'Draw a transect';
+L.drawLocal.draw.handlers.polyline.tooltip.start = 'Click where the transect starts.';
+L.drawLocal.draw.handlers.polyline.tooltip.cont = 'Click to bend it, or double-click to end it.';
+L.drawLocal.draw.handlers.polyline.tooltip.end = 'Double-click, or click the last point, to end it.';
 const editGroup = L.featureGroup().addTo(map);
 const drawControl = new L.Control.Draw({
   position: 'topleft',
@@ -1103,7 +1163,8 @@ const drawControl = new L.Control.Draw({
     polygon: { shapeOptions: SHAPE, showArea: false, allowIntersection: false },
     rectangle: { shapeOptions: SHAPE, showArea: false },
     circle: { shapeOptions: SHAPE, showRadius: true, metric: true },
-    polyline: false, circlemarker: false, marker: false
+    polyline: { shapeOptions: { color: '#ff1f9e', weight: 3 }, showLength: false, metric: true },
+    circlemarker: false, marker: false
   }
 }).addTo(map);
 const polyHandler = () => drawControl._toolbars.draw._modes.polygon.handler;
@@ -1115,24 +1176,39 @@ let drawEndedAt = 0;  // a click straight after finishing a shape isn't a new cl
 const latlngsOf = (layer) => { const r = layer.getLatLngs(); return Array.isArray(r[0]) ? r[0] : r; };
 const areaOf = (lls) => lls.length < 3 ? 0 : polyArea(lls.map(q => toNztm(q.lng, q.lat)));
 const isCircle = (layer) => layer instanceof L.Circle;
+const isLine = (layer) => layer instanceof L.Polyline && !(layer instanceof L.Polygon);
+const lineLen = (lls) => { let m = 0; for (let i = 1; i < lls.length; i++) m += lls[i - 1].distanceTo(lls[i]); return m; };
+const finishMin = () => drawType === 'polyline' ? 2 : 3;
 // What the area row shows: its buttons and a line on the shape so far.
 function syncAreaRow(mouse) {
-  const shp = shapeNow(), maxHa = areaMaxHa(), readWord = tab === 'cloud' ? 'Use this area' : 'Read heights';
+  const shp = shapeNow(), maxHa = areaMaxHa(), readWord = tab === 'transect' ? 'Use this transect' : tab === 'cloud' ? 'Use this area' : 'Read heights';
   const st = drawing ? 'drawing' : pending ? 'pending' : shp && shp.drawn ? 'read' : 'idle';
   $('areaRow').classList.toggle('show', st !== 'idle');
   $('areaRead').textContent = readWord;
-  const poly = st === 'drawing' && drawType === 'polygon', circ = pending ? isCircle(pending) : drawType === 'circle', maxR = circleMaxM();
+  const poly = st === 'drawing' && (drawType === 'polygon' || drawType === 'polyline'), circ = pending ? isCircle(pending) : drawType === 'circle', maxR = circleMaxM();
   const show = { areaFinish: poly, areaUndo: poly, areaCancel: st === 'drawing', areaRead: st === 'pending', areaEdit: st === 'read', areaClear: st === 'pending' || st === 'read' };
   Object.entries(show).forEach(([id, on]) => { $(id).hidden = !on; });
   $('areaHint').textContent = {
     idle: '',
-    drawing: drawType === 'circle' ? 'Click the middle and drag out the radius, up to ' + maxR + ' m. Esc stops.'
+    drawing: drawType === 'polyline' ? 'Click where the transect starts, then along it (each click bends it). Double-click, or Finish, to end it; up to ' + (PC_LINE_MAX_M / 1000) + ' km' + '. Backspace takes the last point off; Esc stops.'
+      : drawType === 'circle' ? 'Click the middle and drag out the radius, up to ' + maxR + ' m. Esc stops.'
       : drawType === 'rectangle' ? 'Click a corner and drag to the opposite one, up to ' + maxHa + ' ha. Esc stops.'
       : 'Click to put down corners. Click the first corner, double-click or Finish to close it, up to ' + maxHa + ' ha. Backspace takes the last corner off; Esc stops.',
-    pending: (circ ? 'Drag the edge to change the radius, or the middle to move it' : 'Drag the corners to adjust it (the middle handles add corners)') + ', then ' + readWord + '.',
-    read: 'Edit shape to change it and ' + (tab === 'cloud' ? 'use' : 'read') + ' it again.'
+    pending: pending && isLine(pending) ? 'Drag the points to move them (the middle handles add a bend), then ' + readWord + '.' : (circ ? 'Drag the edge to change the radius, or the middle to move it' : 'Drag the corners to adjust it (the middle handles add corners)') + ', then ' + readWord + '.',
+    read: 'Edit shape to change it and ' + (tab !== 'heights' ? 'use' : 'read') + ' it again.'
   }[st];
+  $('areaUndo').innerHTML = '↩ Undo corner';
   const live = $('areaLive');
+  if (drawType === 'polyline' || (pending && isLine(pending))) {
+    let lls = pending ? latlngsOf(pending) : drawing && drawing._markers ? drawing._markers.map(m => m.getLatLng()) : [];
+    if (drawing && mouse && lls.length) lls = [...lls, mouse];
+    const m = lineLen(lls), over = m > PC_LINE_MAX_M;
+    live.textContent = lls.length > 1 ? fmtDist(m) + ' long' + (over ? ' — over the ' + (PC_LINE_MAX_M / 1000) + ' km' + ' limit' : '') : '';
+    live.classList.toggle('over', over);
+    $('areaUndo').innerHTML = '↩ Undo point';
+    if (drawing) { $('areaFinish').disabled = !(drawing._markers && drawing._markers.length >= 2); $('areaUndo').disabled = !(drawing._markers && drawing._markers.length); }
+    return;
+  }
   if (pending && isCircle(pending)) {
     const r = Math.round(pending.getRadius()), over = r > maxR;
     live.textContent = 'Radius ' + r + ' m · ' + fmtHa(Math.PI * r * r) + (over ? ' — over the ' + maxR + ' m limit' : '');
@@ -1181,6 +1257,14 @@ function readPending() {
     if (tab === 'cloud') pcCircle(c.lng, c.lat, r); else measure(c.lng, c.lat, 'tap', null, r);
     return;
   }
+  if (isLine(pending)) {
+    const lls = latlngsOf(pending).slice(), m = lineLen(lls);
+    if (m > PC_LINE_MAX_M) return say('That\'s ' + fmtDist(m) + ': ' + (PC_LINE_MAX_M / 1000) + ' km' + ' at most for a transect. Drag the ends in, or Clear and draw again.');
+    if (m < 5) return say('That\'s only ' + fmtDist(m) + ': draw a longer line.');
+    dropPending();
+    pcLine(lls);
+    return;
+  }
   const lls = latlngsOf(pending).slice(), pts = lls.map(q => toNztm(q.lng, q.lat));
   const a = polyArea(pts), box = regionBox({ kind: 'poly', pts });
   if (a > areaMaxHa() * 1e4) return say('That\'s ' + fmtHa(a) + ': ' + areaMaxHa() + ' ha at most' + (tab === 'cloud' ? ' for a point cloud' : '') + '. Drag the corners in, or Clear and draw again.');
@@ -1192,15 +1276,15 @@ function readPending() {
 function editRead() {
   const shp = shapeNow();
   if (!shp || !shp.drawn) return;
-  makePending(shp.kind === 'area' ? L.polygon(shp.lls) : L.circle([shp.lat, shp.lon], { radius: shp.reach }));
+  makePending(shp.kind === 'line' ? L.polyline(shp.lls) : shp.kind === 'area' ? L.polygon(shp.lls) : L.circle([shp.lat, shp.lon], { radius: shp.reach }));
 }
 map.on(L.Draw.Event.DRAWSTART, (e) => {
   if (!measuring()) {
-    drawing = e.handler || polyHandler();
+    drawing = e.handler || (drawControl._toolbars.draw._modes[e.layerType] || {}).handler || polyHandler();
     drawType = e.layerType || 'polygon';
     dropPending();
   }
-  startDistLabels(measuring() ? LMeasure.handler() : drawing, e.layerType !== 'polygon');
+  startDistLabels(measuring() ? LMeasure.handler() : drawing, e.layerType !== 'polygon' && e.layerType !== 'polyline');
   map.doubleClickZoom.disable();
   syncAreaRow();
 });
@@ -1216,15 +1300,15 @@ map.on(L.Draw.Event.CREATED, (e) => {
 });
 map.on('draw:drawvertex', (e) => { addDistLabel(e.layers.getLayers().map(m => m.getLatLng())); syncAreaRow(); });
 map.on('mousemove', (e) => { if (drawing) syncAreaRow(e.latlng); moveDistLabel(e.latlng); });
-$('areaFinish').addEventListener('click', () => { if (drawing && drawing.completeShape && drawing._markers && drawing._markers.length >= 3) drawing.completeShape(); });
+$('areaFinish').addEventListener('click', () => { if (drawing && drawing.completeShape && drawing._markers && drawing._markers.length >= finishMin()) drawing.completeShape(); });
 $('areaUndo').addEventListener('click', () => { if (drawing && drawing.deleteLastVertex) drawing.deleteLastVertex(); syncAreaRow(); });
 $('areaCancel').addEventListener('click', stopDrawing);
 $('areaRead').addEventListener('click', readPending);
 $('areaEdit').addEventListener('click', editRead);
-$('areaClear').addEventListener('click', () => { stopDrawing(); dropPending(); if (tab === 'cloud') pcClear(); else clearResult(); syncAreaRow(); });
+$('areaClear').addEventListener('click', () => { stopDrawing(); dropPending(); if (tab !== 'heights') pcClear(); else clearResult(); syncAreaRow(); });
 document.addEventListener('keydown', (e) => {
   if (!drawing || e.target.closest('input, textarea')) return;
-  if (e.key === 'Enter' && drawing.completeShape && drawing._markers && drawing._markers.length >= 3) drawing.completeShape();
+  if (e.key === 'Enter' && drawing.completeShape && drawing._markers && drawing._markers.length >= finishMin()) drawing.completeShape();
   else if (e.key === 'Backspace' && drawing.deleteLastVertex) { e.preventDefault(); drawing.deleteLastVertex(); syncAreaRow(); }
 });
 
@@ -1370,10 +1454,11 @@ map.on('click', (e) => {
   // Drawing or measuring (Leaflet.draw takes those clicks), or just finished.
   if (drawing || measuring() || Date.now() - drawEndedAt < 400) return;
   if (Date.now() - popupClosedAt < 300 || (map._popup && map._popup.isOpen())) return; // a click off a popup just closes it
-  const i = tab === 'cloud' ? -1 : treeNear(e.containerPoint);
+  const i = tab !== 'heights' ? -1 : treeNear(e.containerPoint);
   if (i >= 0) { pickTree(i); return; }
   if (pending) return; // a shape waiting to be read: a stray click leaves it be
-  if (tab === 'cloud') pcCircle(e.latlng.lng, e.latlng.lat);
+  if (tab === 'transect') { const h = drawControl._toolbars.draw._modes.polyline.handler; h.enable(); h.addVertex(e.latlng); }
+  else if (tab === 'cloud') pcCircle(e.latlng.lng, e.latlng.lat);
   else measure(e.latlng.lng, e.latlng.lat, 'tap');
 });
 
@@ -1886,6 +1971,8 @@ const PC_WARN_MB = 100;      // over this, say it's a big download before loadin
 const PC_MAX_MB = 1500;      // over this, don't load: a smaller shape
 const PC_AREA_MAX_HA = 10;   // a drawn area, for the point cloud
 const PC_R_MIN = 10, PC_R_MAX = 150; // a circle's radius, m
+const PC_LINE_MAX_M = 1000;  // a transect's length
+const TS_WIDTHS = [2, 5, 10]; // a transect strip's width, m
 const PC_MAX_POINTS = 8e6;   // more than this in the shape: keep an even share
 const PC_RUN_MB = 24;        // read touching chunks in one request, up to this
 const PC_NOISE = new Set([7, 18]); // low and high noise: left out
@@ -2543,7 +2630,23 @@ const PC_BIRD_RGB = PC_BIRDS.map(b => [parseInt(b[1].slice(1, 3), 16), parseInt(
 const pcTreeColour = (d, t) => PC_BIRD_RGB[d.trees.col[t]];
 
 /* ---- the shape, the surveys over it, sizing up, loading ---- */
-const pc = { rg: null, info: null, surveys: [], surveyId: null, plan: null, data: null, busy: false, run: 0, msg: null, shape: null };
+// Point cloud and Transect each keep their own shape, surveys and points.
+// Runs are numbered across both, so a load left behind on one tab stops.
+const pcBlank = () => ({ rg: null, info: null, surveys: [], surveyId: null, plan: null, data: null, busy: false, run: 0, msg: null, shape: null });
+const pcTabs = { cloud: pcBlank(), transect: pcBlank() };
+let pc = pcTabs.cloud, pcRunN = 0;
+function pcSwap(t) {
+  if (pc !== pcTabs[t]) {
+    if (pc.busy) { pc.run = ++pcRunN; pc.busy = false; pc.msg = null; }
+    if (pc.shape) { map.removeLayer(pc.shape); pc.shape = null; }
+    pc = pcTabs[t];
+    pcDrawShape();
+  }
+  pcRender();
+}
+const pcWhat = () => !pc.info ? 'shape' : pc.info.kind === 'line' ? 'transect' : pc.info.kind === 'area' ? 'area' : 'circle';
+let tsWidth = 5;
+try { const w = Number(localStorage.getItem('howtall.web.tsWidth')); if (TS_WIDTHS.includes(w)) tsWidth = w; } catch (e) {}
 const pcRadius = 30; // the circle a click reads on Point cloud, m
 const pcSay = (text, kind) => { pc.msg = text ? { text, kind: kind || 'busy' } : null; pcRender(); };
 
@@ -2553,9 +2656,16 @@ function pcCircle(lon, lat, r) {
   const reach = r || pcRadius;
   libs.then(() => { const [x, y] = toNztm(lon, lat); pcSetShape({ kind: 'circle', cx: x, cy: y, r: reach }, { kind: 'tap', lon, lat, reach, drawn: !!r }, L.latLng(lat, lon).toBounds(reach * 2.4)); });
 }
+// A transect: the line, and a strip tsWidth wide along it.
+function pcLine(lls) {
+  libs.then(() => {
+    const pts = lls.map(q => toNztm(q.lng, q.lat));
+    pcSetShape({ kind: 'line', pts, w: tsWidth }, { kind: 'line', lls, drawn: true, len: lineLen(lls) }, L.latLngBounds(lls).pad(0.15));
+  });
+}
 function pcArea(lls, pts) { pcSetShape({ kind: 'poly', pts }, { kind: 'area', lls, drawn: true }, L.latLngBounds(lls).pad(0.1)); }
 function pcSetShape(rg, info, bounds) {
-  pc.run++; // a load still going stops
+  pc.run = ++pcRunN; // a load still going stops
   pc.busy = false;
   Object.assign(pc, { rg, info, surveys: [], surveyId: null, plan: null, data: null, msg: null });
   pcViewerDrop();
@@ -2565,7 +2675,7 @@ function pcSetShape(rg, info, bounds) {
   pcFindSurveys();
 }
 function pcClear() {
-  pc.run++; // a load still going stops
+  pc.run = ++pcRunN; // a load still going stops
   pc.busy = false;
   Object.assign(pc, { rg: null, info: null, surveys: [], surveyId: null, plan: null, data: null, msg: null });
   pcViewerDrop();
@@ -2578,6 +2688,12 @@ function pcDrawShape() {
   if (pc.shape) { map.removeLayer(pc.shape); pc.shape = null; }
   if (!pc.info) return;
   const st = { color: '#ffd23f', weight: 2.5, dashArray: '6 5', fill: false, interactive: false };
+  if (pc.info.kind === 'line') {
+    // The line, its strip, and A and B at its ends: the slice reads from A to B.
+    const lls = pc.info.lls, ab = (q, t) => L.marker(q, { interactive: false, keyboard: false, icon: L.divIcon({ className: '', html: '<div class="ts-ab">' + t + '</div>', iconSize: [20, 20], iconAnchor: [10, 10] }) });
+    pc.shape = L.layerGroup([L.polyline(lls, Object.assign({}, st, { dashArray: null, weight: 2 })), ab(lls[0], 'A'), ab(lls[lls.length - 1], 'B')]).addTo(map);
+    return;
+  }
   pc.shape = (pc.info.kind === 'area' ? L.polygon(pc.info.lls, st) : L.circle([pc.info.lat, pc.info.lon], Object.assign({ radius: pc.info.reach }, st))).addTo(map);
 }
 // The surveys with points over the shape, newest first (OpenTopography's catalogue).
@@ -2599,7 +2715,7 @@ async function pcFindSurveys() {
       const t = String(d.temporalCoverage || '').split('/').map(s => s.trim());
       return { id: d.alternateName, title: d.name.replace(/, New Zealand/, ''), start: t[0] || '', end: t[1] || t[0] || '' };
     }).sort((x, y) => (y.end > x.end) - (y.end < x.end));
-    if (!pc.surveys.length) { pcSay('No LiDAR point cloud covers this ' + (pc.info.kind === 'area' ? 'area' : 'spot') + ' yet.', 'err'); return; }
+    if (!pc.surveys.length) { pcSay('No LiDAR point cloud covers this ' + (pc.info.kind === 'circle' || pc.info.kind === 'tap' ? 'spot' : pcWhat()) + ' yet.', 'err'); return; }
     pc.surveyId = pc.surveys[0].id;
     pcSizeUp();
   } catch (err) {
@@ -2610,7 +2726,7 @@ async function pcFindSurveys() {
 // Which chunks of which tiles hold points under the shape, and how many MB.
 async function pcSizeUp() {
   const survey = pc.surveys.find(s => s.id === pc.surveyId), rg = pc.rg;
-  const run = ++pc.run;
+  const run = pc.run = ++pcRunN;
   pc.plan = null; pc.data = null;
   pcViewerDrop();
   if (!survey || !rg) return pcRender();
@@ -2655,13 +2771,13 @@ async function pcSizeUp() {
     };
     for (let i = 0; i < hits.length; i += 4) await Promise.all(hits.slice(i, i + 4).map(one));
     if (run !== pc.run) return;
-    if (!tiles.length) { pcSay(survey.title + ' has no points over this ' + (pc.info.kind === 'area' ? 'area' : 'circle') + '.' + (pc.surveys.length > 1 ? ' Try another survey.' : ''), 'warn'); return; }
+    if (!tiles.length) { pcSay(survey.title + ' has no points over this ' + pcWhat() + '.' + (pc.surveys.length > 1 ? ' Try another survey.' : ''), 'warn'); return; }
     const bytes = tiles.reduce((t, x) => t + x.need.reduce((u, k) => u + x.chunks[k].size, 0), 0), est = tiles.reduce((t, x) => t + x.est, 0);
     const m2 = mask.reduce((s, v) => s + v, 0), keep = est > PC_MAX_POINTS ? PC_MAX_POINTS / est : 1;
     pc.plan = { survey, g, mask, tiles, bytes, est, keep, m2, tooBig: bytes > PC_MAX_MB * 1e6 };
     const what = 'Needs ' + pcMB(bytes) + ' from ' + tiles.length + ' tile' + (tiles.length === 1 ? '' : 's') + ', about ' + pcMillions(est) + ' points over ' + fmtHa(m2) +
       (keep < 1 ? ' (an even ' + Math.round(100 * keep) + '% of them kept, so the 3D view keeps up)' : '') + '.';
-    if (pc.plan.tooBig) pcSay(what + ' That\'s too much to read in a browser: make the ' + (pc.info.kind === 'area' ? 'area' : 'circle') + ' smaller.', 'err');
+    if (pc.plan.tooBig) pcSay(what + ' That\'s too much to read in a browser: make the ' + pcWhat() + ' smaller.', 'err');
     else if (bytes > PC_WARN_MB * 1e6) pcSay(what + ' That\'s a big download: it may take several minutes and a lot of memory. Make the shape smaller, or load it anyway.', 'warn');
     else pcSay(what, 'ok');
   } catch (err) {
@@ -2673,7 +2789,7 @@ async function pcSizeUp() {
 async function pcLoad() {
   const plan = pc.plan;
   if (!plan || plan.tooBig || pc.busy) return;
-  const run = ++pc.run;
+  const run = pc.run = ++pcRunN;
   pc.busy = true;
   try {
     pcSay('Loading the point cloud reader…');
@@ -2703,23 +2819,25 @@ async function pcLoad() {
           if (PC_RGB_OFF[j.t.h.format]) rgbAny = true;
           got += ch.size;
           const y = pcYield();
-          if (y) { pcSay('Reading points: ' + pcMB(got) + ' of ' + pcMB(plan.bytes) + ', ' + pcMillions(S.n) + ' in the ' + (pc.info.kind === 'area' ? 'area' : 'circle') + ' so far…'); await y; }
+          if (y) { pcSay('Reading points: ' + pcMB(got) + ' of ' + pcMB(plan.bytes) + ', ' + pcMillions(S.n) + ' in the ' + pcWhat() + ' so far…'); await y; }
           if (run !== pc.run) return;
         }
       }
     };
     await Promise.all([worker(), worker(), worker(), worker()]);
     if (run !== pc.run) return;
-    if (!S.n) throw new Error('no points fell inside the ' + (pc.info.kind === 'area' ? 'area' : 'circle'));
+    if (!S.n) throw new Error('no points fell inside the ' + pcWhat());
     pcSay('Finding the ground and the trees…');
     await pcYield(true);
     const d = pcFinish(plan, S, cx, cy, keep, rgbAny);
     await pcYield(true);
-    d.trees = pcSegment(d);
+    const line = pc.info.kind === 'line';
+    if (line) { d.ts = tsProfile(d, pc.rg); if (!d.ts.n) throw new Error('no points fell along the transect'); }
+    else d.trees = pcSegment(d);
     if (run !== pc.run) return;
     pc.data = d; pc.busy = false; pc.msg = null;
     pcRender();
-    pcOpen();
+    if (line) tsOpen(); else pcOpen();
   } catch (err) {
     if (run !== pc.run) return;
     pc.busy = false;
@@ -2784,11 +2902,14 @@ function pcFinish(plan, S, cx, cy, keep, rgbAny) {
 function pcRender() {
   const el = $('pcResult');
   if (!el) return;
-  const what = pc.info && pc.info.kind === 'area' ? 'area' : 'circle';
+  const what = pcWhat();
   let html = '';
+  if (tab === 'transect') html += '<div class="ts-width"><span>Strip width</span><span class="seg" role="radiogroup" aria-label="Strip width">' + TS_WIDTHS.map(w =>
+    '<button type="button" role="radio" data-tsw="' + w + '" class="' + (w === tsWidth ? 'on' : '') + '" aria-checked="' + (w === tsWidth) + '">' + w + ' m</button>').join('') + '</span></div>';
   if (!pc.info) {
+    if (tab === 'transect') html += '<div class="hint">Click the map where the transect starts, then along it; double-click to end it. Or use the line button on the map.</div>';
     // The circle or area read on the Heights tab, if it's small enough.
-    if (last && lastResult) {
+    if (tab === 'cloud' && last && lastResult) {
       const m2 = lastResult.st.n;
       if (m2 <= PC_AREA_MAX_HA * 1e4) html += '<div class="dl"><button class="btn ghost" type="button" id="pcUseHeights">Use the ' + (last.kind === 'area' ? 'area' : 'circle') + ' read for heights (' + fmtHa(m2) + ')</button></div>';
     }
@@ -2799,7 +2920,14 @@ function pcRender() {
     } else if (pc.surveys.length) html += '<div class="survey">' + esc(pc.surveys[0].title) + ' · flown ' + esc(pcYears(pc.surveys[0])) + '</div>';
     if (pc.msg) html += '<div class="status pc-' + pc.msg.kind + (pc.msg.kind === 'err' ? ' err' : '') + '">' + (pc.msg.kind === 'busy' ? '<span class="spin"></span>' : '') + esc(pc.msg.text) + '</div>';
     if (pc.plan && !pc.plan.tooBig && !pc.data && !pc.busy) html += '<div class="dl"><button class="btn" type="button" id="pcLoadBtn">Load point cloud (' + pcMB(pc.plan.bytes) + ')</button></div>';
-    if (pc.data) {
+    if (pc.data && pc.data.ts) {
+      const d = pc.data, t = d.ts;
+      html += '<div class="big"><span class="num">' + fmtDist(t.len) + '</span><span class="what">transect, ' + t.w + ' m wide: ' + pcMillions(t.n) + ' points' + (d.keep < 1 ? ', an even ' + Math.round(100 * d.keep) + '% of them' : '') + '</span></div>' +
+        '<dl class="lines"><dt>Ground</dt><dd>' + Math.round(t.gLo) + ' to ' + Math.round(t.gHi) + ' m above sea level</dd><dt>Tallest return</dt><dd>' + fmtM(t.hTop) + ' m above the ground</dd></dl>' +
+        '<div class="dl"><button class="btn" type="button" id="tsViewBtn"><span data-icon="eye" data-icon-size="15"></span>View the transect</button></div>' +
+        '<div class="dl"><button class="btn ghost" type="button" id="pcViewBtn">View in 3D</button><button class="btn ghost" type="button" id="tsCsvBtn"><span data-icon="download" data-icon-size="15"></span>Profile (CSV)</button></div>' +
+        '<div class="survey">LiDAR ' + esc(pcYears(d.survey)) + ' · ' + esc(d.survey.title) + ' · Toitū Te Whenua LINZ and the survey\'s licensor, CC BY 4.0, via OpenTopography</div>';
+    } else if (pc.data) {
       const d = pc.data, list = d.trees.list, tall = list.reduce((m, t) => Math.max(m, t.h), 0);
       html += '<div class="big"><span class="num">' + pcMillions(d.n) + '</span><span class="what">points in the ' + what + (d.keep < 1 ? ', an even ' + Math.round(100 * d.keep) + '% of them' : '') + '</span></div>' +
         '<dl class="lines"><dt>Area</dt><dd>' + fmtHa(d.m2) + '</dd><dt>Density</dt><dd>' + Math.round(d.n / d.keep / Math.max(1, d.m2)) + ' points a m²</dd>' +
@@ -2816,11 +2944,20 @@ function pcRender() {
   if (window.hydrateIcons) hydrateIcons(el);
 }
 $('pcResult').addEventListener('click', (e) => {
+  const w = e.target.closest('[data-tsw]');
+  if (w) {
+    tsWidth = Number(w.dataset.tsw);
+    try { localStorage.setItem('howtall.web.tsWidth', String(tsWidth)); } catch (er) {}
+    if (pc.info && pc.info.kind === 'line') pcLine(pc.info.lls); else pcRender();
+    return;
+  }
   const s = e.target.closest('[data-pcs]');
   if (s) { if (!pc.busy && s.dataset.pcs !== pc.surveyId) { pc.surveyId = s.dataset.pcs; pcSizeUp(); } return; }
   const id = e.target.closest('button') && e.target.closest('button').id;
   if (id === 'pcLoadBtn') pcLoad();
   else if (id === 'pcViewBtn') pcOpen();
+  else if (id === 'tsViewBtn') tsOpen();
+  else if (id === 'tsCsvBtn') tsCsv();
   else if (id === 'pcTreesBtn') pcTreesCsv();
   else if (id === 'pcClearBtn') pcClear();
   else if (id === 'pcUseHeights' && lastResult) {
@@ -2866,11 +3003,17 @@ const PCV_CLS = {};
 Object.entries(PC_CLASS).forEach(([k, v]) => { PCV_CLS[k] = pcvHex(v[1]); });
 let pcvView = null, pcvRun = 0, pcvHTop = 30;
 const pcvMsg = (t) => { $('pcvMsg').hidden = !t; $('pcvMsg').textContent = t || ''; };
+function pcvTopOf(d) {
+  const sample = [];
+  for (let k = 0; k < d.n; k += Math.max(1, Math.floor(d.n / 200000))) if (d.S.cls[k] !== 2) sample.push(d.hag[k]);
+  sample.sort((a, b) => a - b);
+  return Math.max(5, sample.length ? sample[Math.floor(sample.length * 0.99)] : 5);
+}
 function pcvColour(d, col) {
   const S = d.S, out = new Float32Array(d.n * 3), zLo = d.zMin, zSpan = (d.zMax - d.zMin) || 1, sh = d.rgbShift, T = d.trees;
   for (let k = 0; k < d.n; k++) {
     const j = k * 3;
-    if (col === 'tree') {
+    if (col === 'tree' && T) {
       const t = T.treeOf[k], q = t >= 0 ? PC_BIRD_RGB[T.col[t]].map(v => v / 255) : S.cls[k] === 2 ? PCV_GROUND : PCV_UNDER;
       out[j] = q[0]; out[j + 1] = q[1]; out[j + 2] = q[2];
     } else if (col === 'rgb' && d.rgb) { out[j] = (S.rgb[j] >> sh) / 255; out[j + 1] = (S.rgb[j + 1] >> sh) / 255; out[j + 2] = (S.rgb[j + 2] >> sh) / 255; }
@@ -2880,7 +3023,8 @@ function pcvColour(d, col) {
   }
   return out;
 }
-function pcvKey(d) {
+function pcvKey(d, col) {
+  if (col) { const keep = pcv.col; pcv.col = col; try { return pcvKey(d); } finally { pcv.col = keep; } }
   const grad = (a, b) => '<span>' + a + '</span><span class="ramp" style="background:linear-gradient(90deg,' + PCV_RAMP_HEX.join(',') + ')"></span><span>' + b + '</span>';
   if (pcv.col === 'hag') return '<span><i style="background:#9e8566"></i>ground (under 0.5 m)</span><span>Above ground:</span>' + grad('0.5 m', Math.round(pcvHTop) + ' m and up');
   if (pcv.col === 'z') return '<span>Elevation:</span>' + grad(Math.round(d.zMin) + ' m', Math.round(d.zMax) + ' m above sea level');
@@ -2896,7 +3040,7 @@ function pcvPaint() {
 }
 function pcvSync() {
   const d = pc.data;
-  document.querySelectorAll('[data-pccol]').forEach(b => { const on = b.dataset.pccol === pcv.col; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); b.disabled = b.dataset.pccol === 'rgb' && !(d && d.rgb); });
+  document.querySelectorAll('[data-pccol]').forEach(b => { const on = b.dataset.pccol === pcv.col; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); b.disabled = (b.dataset.pccol === 'rgb' && !(d && d.rgb)) || (b.dataset.pccol === 'tree' && !(d && d.trees)); });
   $('pcvDark').checked = pcv.dark; $('pcvExag').value = pcv.exag; $('pcvExagVal').textContent = pcv.exag + '×';
   $('pcvSize').value = pcv.size; $('pcvSizeVal').textContent = pcv.size;
 }
@@ -2905,11 +3049,8 @@ function pcvBuild() {
   const d = pc.data, v = pcvView;
   if (v.pts) { v.group.remove(v.pts); v.pts.geometry.dispose(); v.pts.material.dispose(); v.pts = null; }
   // The height ramp tops out at the 99th percentile above ground, so one tall return doesn't wash it out.
-  const sample = [];
-  for (let k = 0; k < d.n; k += Math.max(1, Math.floor(d.n / 200000))) if (d.S.cls[k] !== 2) sample.push(d.hag[k]);
-  sample.sort((a, b) => a - b);
-  pcvHTop = Math.max(5, sample.length ? sample[Math.floor(sample.length * 0.99)] : 5);
-  if (pcv.col === 'rgb' && !d.rgb) pcv.col = 'hag';
+  pcvHTop = pcvTopOf(d);
+  if ((pcv.col === 'rgb' && !d.rgb) || (pcv.col === 'tree' && !d.trees)) pcv.col = 'hag';
   const S = d.S, P = new Float32Array(d.n * 3);
   for (let k = 0; k < d.n; k++) { P[k * 3] = S.x[k]; P[k * 3 + 1] = S.z[k] - d.zMin; P[k * 3 + 2] = -S.y[k]; }
   const geo = new THREE.BufferGeometry();
@@ -2975,7 +3116,7 @@ function pcvPick(ev) {
   rc.params.Points.threshold = Math.max(0.05, 4 * mpp);
   const hit = rc.intersectObject(v.pts, false)[0];
   if (!hit) { box.hidden = true; return; }
-  const k = hit.index, t = d.trees.treeOf[k], out = [];
+  const k = hit.index, t = d.trees ? d.trees.treeOf[k] : -1, out = [];
   if (t >= 0) { const tr = d.trees.list[t]; out.push('<h3>Tree</h3>' + tr.h.toFixed(1) + ' m tall, crown about ' + Math.round(tr.crown) + ' m² seen from above'); }
   const cl = (PC_CLASS[d.S.cls[k]] || ['Class ' + d.S.cls[k]])[0];
   out.push('<h3>This point</h3>' + Math.max(0, d.hag[k]).toFixed(1) + ' m above the ground, ' + d.S.z[k].toFixed(1) + ' m above sea level<br>' + esc(cl));
@@ -3004,6 +3145,264 @@ document.querySelectorAll('[data-pccol]').forEach(b => b.addEventListener('click
 $('pcvExag').addEventListener('input', ev => { pcv.exag = Number(ev.target.value); $('pcvExagVal').textContent = pcv.exag + '×'; if (pcvView) pcvView.group.scale.y = pcv.exag; });
 $('pcvSize').addEventListener('input', ev => { pcv.size = Number(ev.target.value); $('pcvSizeVal').textContent = pcv.size; try { localStorage.setItem('howtall.web.pcvSize', String(pcv.size)); } catch (e) {} if (pcvView && pcvView.pts) pcvView.pts.material.size = pcv.size; });
 $('pcvDark').addEventListener('change', ev => { pcv.dark = ev.target.checked; try { localStorage.setItem('howtall.web.pcvDark', pcv.dark ? '1' : '0'); } catch (e) {} if (pcvView) pcvView.renderer.setClearColor(pcv.dark ? 0x000000 : 0xdfe6ea); });
+
+/* ---- the transect: the points along a line, side on ---- */
+// Each point's distance along the line (from A) and off it; the ground
+// every half metre along it; the top of the returns every metre.
+function tsProfile(d, rg) {
+  const pts = rg.pts, half = rg.w / 2, segs = [];
+  let len = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const [ax, ay] = pts[i - 1], [bx, by] = pts[i], dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy) || 1e-9;
+    segs.push({ ax, ay, dx, dy, L, at: len }); len += L;
+  }
+  const S = d.S, idx = [], st = [], off = [];
+  for (let k = 0; k < d.n; k++) {
+    const x = S.x[k] + d.cx, y = S.y[k] + d.cy;
+    let best = Infinity, bs = 0;
+    for (let i = 0; i < segs.length; i++) {
+      const q = segs[i], t = ((x - q.ax) * q.dx + (y - q.ay) * q.dy) / (q.L * q.L);
+      if ((i === 0 && t < 0) || (i === segs.length - 1 && t > 1)) continue; // past either end
+      const tc = Math.max(0, Math.min(1, t)), e = Math.hypot(x - q.ax - tc * q.dx, y - q.ay - tc * q.dy);
+      if (e < best) { best = e; bs = q.at + tc * q.L; }
+    }
+    if (best <= half) { idx.push(k); st.push(bs); off.push(best); }
+  }
+  // Farthest from the line drawn first, so the points on it sit on top.
+  const order = idx.map((_, i) => i).sort((a, b) => off[b] - off[a]);
+  const n = order.length, I = new Uint32Array(n), ST = new Float32Array(n);
+  order.forEach((o, j) => { I[j] = idx[o]; ST[j] = st[o]; });
+  const where = (s) => { let i = 0; while (i < segs.length - 1 && s > segs[i].at + segs[i].L) i++; const q = segs[i], t = Math.max(0, Math.min(1, (s - q.at) / q.L)); return [q.ax + t * q.dx, q.ay + t * q.dy]; };
+  // The ground between the 1 m cells' middles, so its line runs smooth, not in steps.
+  const g = d.g, cell = (r, c) => d.ground[Math.max(0, Math.min(g.H - 1, r)) * g.W + Math.max(0, Math.min(g.W - 1, c))];
+  const gAt = (x, y) => {
+    const fc = x - g.x0 - 0.5, fr = g.y1 - y - 0.5, c = Math.floor(fc), r = Math.floor(fr), tx = fc - c, ty = fr - r;
+    if (fc < -1 || fr < -1 || fc > g.W || fr > g.H) return NaN;
+    return (cell(r, c) * (1 - tx) + cell(r, c + 1) * tx) * (1 - ty) + (cell(r + 1, c) * (1 - tx) + cell(r + 1, c + 1) * tx) * ty;
+  };
+  const gStep = 0.5, gN = Math.floor(len / gStep) + 1, gz = new Float32Array(gN);
+  let gLo = Infinity, gHi = -Infinity;
+  for (let i = 0; i < gN; i++) { const [x, y] = where(i * gStep); gz[i] = gAt(x, y); if (gz[i] === gz[i]) { gLo = Math.min(gLo, gz[i]); gHi = Math.max(gHi, gz[i]); } }
+  const bins = Math.ceil(len) || 1, top = new Float32Array(bins).fill(NaN);
+  let hTop = 0;
+  for (let j = 0; j < n; j++) {
+    const k = I[j], b = Math.min(bins - 1, Math.floor(ST[j]));
+    if (!(S.z[k] <= top[b])) top[b] = S.z[k];
+    if (S.cls[k] !== 2 && d.hag[k] > hTop) hTop = d.hag[k];
+  }
+  return { n, I, ST, len, w: rg.w, gStep, gz, gLo, gHi, top, hTop, where, segs };
+}
+
+const tsv = { col: 'hag', exag: 0, size: 2, dark: false, v0: 0, v1: 1, rgb: null, rgbCol: '', d: null };
+try { tsv.dark = localStorage.getItem('howtall.web.tsvDark') === '1'; tsv.size = Number(localStorage.getItem('howtall.web.tsvSize')) || 2; } catch (e) {}
+const TS_M = { l: 58, r: 14, t: 14, b: 40 }; // the plot's margins, CSS px
+function tsOpen() {
+  const d = pc.data;
+  if (!d || !d.ts) return;
+  $('tsv').hidden = false;
+  if (tsv.d !== d) { tsv.d = d; tsv.v0 = 0; tsv.v1 = d.ts.len; tsv.rgbCol = ''; pcvHTop = pcvTopOf(d); if (tsv.col === 'rgb' && !d.rgb) tsv.col = 'hag'; }
+  $('tsvTitle').textContent = 'Transect · ' + d.survey.title;
+  tsSync();
+  requestAnimationFrame(tsDraw);
+}
+function tsClose() { $('tsv').hidden = true; $('tsvInfo').hidden = true; }
+function tsSync() {
+  const d = tsv.d;
+  document.querySelectorAll('[data-tscol]').forEach(b => { const on = b.dataset.tscol === tsv.col; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); b.disabled = b.dataset.tscol === 'rgb' && !(d && d.rgb); });
+  $('tsvDark').checked = tsv.dark; $('tsvSize').value = tsv.size; $('tsvSizeVal').textContent = tsv.size;
+  if (tsv.exag) $('tsvExag').value = tsv.exag;
+  if (d) $('tsvKey').innerHTML = pcvKey(d, tsv.col) + '<span><i style="background:' + (tsv.dark ? '#f1e3c8' : '#3d2b1a') + ';border-radius:0;height:3px;width:16px"></i>the ground</span>';
+}
+// Nice steps for an axis: 1, 2 or 5 times a power of ten.
+const tsStep = (span, px, want) => { const raw = span / Math.max(1, px / want), p = Math.pow(10, Math.floor(Math.log10(raw))); return [1, 2, 5, 10].map(m => m * p).find(v => v >= raw) || raw; };
+// The plot's scales: x from the stretch in view, y fitted to what's in it (or the Height × chosen).
+function tsScales(W, H) {
+  const t = tsv.d.ts, pw = W - TS_M.l - TS_M.r, ph = H - TS_M.t - TS_M.b;
+  const sx = pw / Math.max(0.5, tsv.v1 - tsv.v0);
+  let lo = Infinity, hi = -Infinity;
+  for (let i = Math.max(0, Math.floor(tsv.v0 / t.gStep)); i <= Math.min(t.gz.length - 1, Math.ceil(tsv.v1 / t.gStep)); i++) if (t.gz[i] === t.gz[i]) { lo = Math.min(lo, t.gz[i]); hi = Math.max(hi, t.gz[i]); }
+  for (let b = Math.max(0, Math.floor(tsv.v0)); b <= Math.min(t.top.length - 1, Math.floor(tsv.v1)); b++) if (t.top[b] === t.top[b]) { lo = Math.min(lo, t.top[b]); hi = Math.max(hi, t.top[b]); }
+  if (!(lo < Infinity)) { lo = tsv.d.zMin; hi = tsv.d.zMax; }
+  const span = Math.max(2, hi - lo);
+  const fit = ph * 0.9 / span / sx, exag = tsv.exag || fit, sy = sx * exag;
+  const yLo = tsv.exag ? lo - (ph * 0.05) / sy : lo - (ph - span * sy) / 2 / sy;
+  return { pw, ph, sx, sy, exag, yLo, X: (s) => TS_M.l + (s - tsv.v0) * sx, Y: (z) => TS_M.t + ph - (z - yLo) * sy };
+}
+function tsDraw() {
+  const d = tsv.d, cv = $('tsvCanvas'), view = $('tsvView');
+  if (!d || $('tsv').hidden) return;
+  const dpr = Math.min(2, window.devicePixelRatio || 1), W = view.clientWidth, H = view.clientHeight;
+  if (!W || !H) return;
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.width = W + 'px'; cv.style.height = H + 'px';
+  const ctx = cv.getContext('2d'), t = d.ts, sc = tsScales(W, H), dark = tsv.dark;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const bg = dark ? '#000000' : '#dfe6ea', ink = dark ? '#e8e8e8' : '#222', faint = dark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.1)', groundInk = dark ? '#f1e3c8' : '#3d2b1a';
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+  // Grid and axes
+  ctx.font = '11.5px ' + getComputedStyle(document.body).fontFamily; ctx.fillStyle = ink; ctx.strokeStyle = faint; ctx.lineWidth = 1;
+  const xs = tsStep(tsv.v1 - tsv.v0, sc.pw, 90), zTopV = sc.yLo + sc.ph / sc.sy, ys = tsStep(zTopV - sc.yLo, sc.ph, 50);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  for (let v = Math.ceil(tsv.v0 / xs) * xs; v <= tsv.v1 + 1e-6; v += xs) { const x = sc.X(v); ctx.beginPath(); ctx.moveTo(x, TS_M.t); ctx.lineTo(x, TS_M.t + sc.ph); ctx.stroke(); ctx.fillText(fmtDist(v).replace(' ', ' '), x, TS_M.t + sc.ph + 5); }
+  ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+  for (let z = Math.ceil(sc.yLo / ys) * ys; z <= zTopV + 1e-6; z += ys) { const y = sc.Y(z); ctx.beginPath(); ctx.moveTo(TS_M.l, y); ctx.lineTo(TS_M.l + sc.pw, y); ctx.stroke(); ctx.fillText(Math.round(z) + ' m', TS_M.l - 6, y); }
+  ctx.save();
+  ctx.translate(12, TS_M.t + sc.ph / 2); ctx.rotate(-Math.PI / 2); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('above sea level', 0, 0);
+  ctx.restore();
+  ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.font = '700 12px ' + getComputedStyle(document.body).fontFamily;
+  if (tsv.v0 <= 0.01) ctx.fillText('A', TS_M.l + 4, TS_M.t + 2);
+  ctx.textAlign = 'right'; if (tsv.v1 >= t.len - 0.01) ctx.fillText('B', TS_M.l + sc.pw - 4, TS_M.t + 2);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.font = '11.5px ' + getComputedStyle(document.body).fontFamily;
+  ctx.fillText('along the transect, from A', TS_M.l + sc.pw / 2, H - 2);
+  // The ground: shaded below its line
+  const gPath = () => {
+    ctx.beginPath();
+    let on = false;
+    for (let i = 0; i < t.gz.length; i++) {
+      const s = i * t.gStep; if (s < tsv.v0 - t.gStep || s > tsv.v1 + t.gStep || !(t.gz[i] === t.gz[i])) continue;
+      const x = sc.X(s), y = sc.Y(t.gz[i]); if (!on) { ctx.moveTo(x, y); on = true; } else ctx.lineTo(x, y);
+    }
+  };
+  ctx.save();
+  ctx.beginPath(); ctx.rect(TS_M.l, TS_M.t, sc.pw, sc.ph); ctx.clip();
+  // The points, straight into the pixels
+  if (tsv.rgbCol !== tsv.col) {
+    const all = pcvColour(d, tsv.col), c = new Uint8Array(t.n * 3);
+    for (let j = 0; j < t.n; j++) { const k = t.I[j] * 3; c[j * 3] = all[k] * 255; c[j * 3 + 1] = all[k + 1] * 255; c[j * 3 + 2] = all[k + 2] * 255; }
+    tsv.rgb = c; tsv.rgbCol = tsv.col;
+  }
+  const img = ctx.getImageData(0, 0, cv.width, cv.height), px = img.data, CW = cv.width;
+  const x0 = Math.round(TS_M.l * dpr), x1 = Math.round((TS_M.l + sc.pw) * dpr), y0 = Math.round(TS_M.t * dpr), y1 = Math.round((TS_M.t + sc.ph) * dpr);
+  const sz = Math.max(1, Math.round(tsv.size * dpr * 0.75)), h0 = Math.floor(sz / 2), S = d.S, c = tsv.rgb;
+  for (let j = 0; j < t.n; j++) {
+    const s = t.ST[j]; if (s < tsv.v0 || s > tsv.v1) continue;
+    const cx = Math.round(sc.X(s) * dpr) - h0, cy = Math.round(sc.Y(S.z[t.I[j]]) * dpr) - h0;
+    if (cx + sz <= x0 || cx >= x1 || cy + sz <= y0 || cy >= y1) continue;
+    const r = c[j * 3], gg = c[j * 3 + 1], b = c[j * 3 + 2];
+    for (let yy = Math.max(y0, cy); yy < Math.min(y1, cy + sz); yy++) for (let xx = Math.max(x0, cx); xx < Math.min(x1, cx + sz); xx++) { const o = (yy * CW + xx) * 4; px[o] = r; px[o + 1] = gg; px[o + 2] = b; px[o + 3] = 255; }
+  }
+  ctx.putImageData(img, 0, 0);
+  gPath(); ctx.strokeStyle = groundInk; ctx.lineWidth = 2.2; ctx.lineJoin = 'round'; ctx.stroke();
+  ctx.restore();
+  ctx.strokeStyle = dark ? 'rgba(255,255,255,0.35)' : 'rgba(0,0,0,0.35)'; ctx.lineWidth = 1; ctx.strokeRect(TS_M.l + 0.5, TS_M.t + 0.5, sc.pw - 1, sc.ph - 1);
+  tsv.sc = sc;
+  $('tsvExagVal').textContent = (sc.exag < 10 ? sc.exag.toFixed(1) : Math.round(sc.exag)) + '×' + (tsv.exag ? '' : ' (fit)');
+  $('tsvFoot').innerHTML = 'Heights drawn ' + (Math.abs(sc.exag - 1) < 0.05 ? 'at true scale' : (sc.exag < 10 ? sc.exag.toFixed(1) : Math.round(sc.exag)) + '× the distances') + '. Scroll or pinch to zoom along it, drag to move, double-click for all of it; click a point for its height. ' +
+    t.n.toLocaleString() + ' points within ' + (t.w / 2) + ' m either side of the line, ' + fmtDist(t.len) + ' long' + (d.keep < 1 ? ' (an even ' + Math.round(100 * d.keep) + '% of those in the survey)' : '') + '. The ground line is the survey\'s ground returns, gaps filled from round about. ' +
+    'LiDAR: ' + esc(d.survey.title) + ' (Toitū Te Whenua LINZ and the survey\'s licensor, CC BY 4.0, via OpenTopography).';
+}
+// Zoom and move along the line; a click: the nearest point.
+(function () {
+  const view = $('tsvView');
+  const clampV = () => { const L = tsv.d.ts.len, w = Math.min(L, Math.max(2, tsv.v1 - tsv.v0)); if (tsv.v0 < 0) tsv.v0 = 0; tsv.v1 = tsv.v0 + w; if (tsv.v1 > L) { tsv.v1 = L; tsv.v0 = L - w; } };
+  const sAt = (clientX) => { const r = view.getBoundingClientRect(); return tsv.v0 + (clientX - r.left - TS_M.l) / tsv.sc.sx; };
+  view.addEventListener('wheel', (e) => {
+    if (!tsv.d || !tsv.sc) return;
+    e.preventDefault();
+    const s = sAt(e.clientX), f = Math.exp(e.deltaY * 0.0015);
+    tsv.v0 = s - (s - tsv.v0) * f; tsv.v1 = s + (tsv.v1 - s) * f; clampV(); $('tsvInfo').hidden = true; tsDraw();
+  }, { passive: false });
+  let drag = null;
+  const ptrs = new Map();
+  view.addEventListener('pointerdown', (e) => {
+    if (!tsv.d || e.target.closest('.v3d-info')) return;
+    ptrs.set(e.pointerId, e.clientX); view.setPointerCapture(e.pointerId);
+    drag = { x: e.clientX, y: e.clientY, v0: tsv.v0, v1: tsv.v1, moved: false, pinch: ptrs.size === 2 ? Math.abs([...ptrs.values()][0] - [...ptrs.values()][1]) : 0 };
+  });
+  view.addEventListener('pointermove', (e) => {
+    if (!drag || !ptrs.has(e.pointerId)) return;
+    ptrs.set(e.pointerId, e.clientX);
+    if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 4) drag.moved = true;
+    if (ptrs.size === 2 && drag.pinch) {
+      const xs = [...ptrs.values()], gap = Math.max(10, Math.abs(xs[0] - xs[1])), mid = (xs[0] + xs[1]) / 2, f = drag.pinch / gap;
+      const r = view.getBoundingClientRect(), sMid = drag.v0 + (mid - r.left - TS_M.l) / (tsv.sc.pw / (drag.v1 - drag.v0));
+      tsv.v0 = sMid - (sMid - drag.v0) * f; tsv.v1 = sMid + (drag.v1 - sMid) * f;
+    } else if (drag.moved) { const dv = (e.clientX - drag.x) / (tsv.sc.pw / (drag.v1 - drag.v0)); tsv.v0 = drag.v0 - dv; tsv.v1 = drag.v1 - dv; }
+    else return;
+    clampV(); $('tsvInfo').hidden = true; tsDraw();
+  });
+  const up = (e) => {
+    ptrs.delete(e.pointerId);
+    if (drag && !drag.moved && ptrs.size === 0 && e.type === 'pointerup') tsPick(e);
+    if (!ptrs.size) drag = null;
+  };
+  view.addEventListener('pointerup', up); view.addEventListener('pointercancel', up);
+  view.addEventListener('dblclick', () => { if (!tsv.d) return; tsv.v0 = 0; tsv.v1 = tsv.d.ts.len; $('tsvInfo').hidden = true; tsDraw(); });
+  new ResizeObserver(() => { if (!$('tsv').hidden) tsDraw(); }).observe(view);
+})();
+function tsPick(e) {
+  const d = tsv.d, sc = tsv.sc, box = $('tsvInfo');
+  if (!d || !sc) return;
+  const r = $('tsvView').getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top, t = d.ts;
+  let best = 64, bj = -1; // within 8 px
+  for (let j = 0; j < t.n; j++) {
+    const s = t.ST[j]; if (s < tsv.v0 || s > tsv.v1) continue;
+    const dx = sc.X(s) - mx; if (dx > 8 || dx < -8) continue;
+    const dy = sc.Y(d.S.z[t.I[j]]) - my, q = dx * dx + dy * dy;
+    if (q <= best) { best = q; bj = j; } // later points are nearer the line: they win ties
+  }
+  if (bj < 0) { box.hidden = true; return; }
+  const k = t.I[bj], cl = (PC_CLASS[d.S.cls[k]] || ['Class ' + d.S.cls[k]])[0];
+  box.innerHTML = '<button type="button" class="v3d-info-x" aria-label="Close">✕</button><h3>This point</h3>' + Math.max(0, d.hag[k]).toFixed(1) + ' m above the ground, ' + d.S.z[k].toFixed(1) + ' m above sea level<br>' +
+    fmtDist(t.ST[bj]) + ' from A<br>' + esc(cl);
+  box.hidden = false;
+  const bw = box.offsetWidth, bh = box.offsetHeight;
+  let x = mx + 12, y = my + 12;
+  if (x + bw > r.width - 8) x = Math.max(8, mx - bw - 12);
+  if (y + bh > r.height - 8) y = Math.max(8, r.height - bh - 8);
+  box.style.left = x + 'px'; box.style.top = y + 'px';
+}
+// The picture as shown, with a title and the credit, as a PNG.
+function tsSave() {
+  const d = tsv.d, cv = $('tsvCanvas');
+  if (!d) return;
+  const dpr = cv.width / cv.clientWidth, pad = Math.round(10 * dpr), head = Math.round(30 * dpr), foot = Math.round(22 * dpr);
+  const out = document.createElement('canvas');
+  out.width = cv.width; out.height = cv.height + head + foot;
+  const c = out.getContext('2d'), font = getComputedStyle(document.body).fontFamily;
+  c.fillStyle = tsv.dark ? '#000' : '#dfe6ea'; c.fillRect(0, 0, out.width, out.height);
+  c.drawImage(cv, 0, head);
+  c.fillStyle = tsv.dark ? '#eee' : '#111'; c.textBaseline = 'middle';
+  c.font = '700 ' + Math.round(14 * dpr) + 'px ' + font;
+  c.fillText('Transect A to B, ' + fmtDist(d.ts.len) + ' · ' + d.survey.title + ' (' + pcYears(d.survey) + ')', pad, head / 2);
+  c.font = Math.round(10.5 * dpr) + 'px ' + font; c.fillStyle = tsv.dark ? '#bbb' : '#444';
+  c.fillText('HowTall? web, by Rutherford Ecology · LiDAR: Toitū Te Whenua LINZ and the survey\'s licensor, CC BY 4.0, via OpenTopography · heights ' + $('tsvExagVal').textContent.replace(' (fit)', '') + ' the distances', pad, out.height - foot / 2);
+  out.toBlob(b => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(b); a.download = 'howtall-transect-' + new Date().toISOString().slice(0, 10) + '.png';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }, 'image/png');
+}
+// The profile, a row a metre: the ground, the highest return and the height between.
+function tsCsv() {
+  const d = pc.data;
+  if (!d || !d.ts) return;
+  const t = d.ts, rows = [['distance_m', 'nztm2000_easting', 'nztm2000_northing', 'latitude', 'longitude', 'ground_m', 'top_m', 'top_above_ground_m']];
+  for (let m = 0; m <= Math.floor(t.len); m++) {
+    const [x, y] = t.where(m), [lon, lat] = toLonLat(x, y), gz = t.gz[Math.min(t.gz.length - 1, Math.round(m / t.gStep))], tp = t.top[Math.min(t.top.length - 1, m)];
+    rows.push([m, x.toFixed(1), y.toFixed(1), lat.toFixed(7), lon.toFixed(7), gz === gz ? gz.toFixed(2) : '', tp === tp ? tp.toFixed(2) : '', tp === tp && gz === gz ? Math.max(0, tp - gz).toFixed(2) : '']);
+  }
+  saveFile('﻿' + rows.map(r => r.join(',')).join('\r\n'), 'howtall-transect-' + new Date().toISOString().slice(0, 10) + '.csv', 'text/csv;charset=utf-8');
+}
+$('tsvClose').addEventListener('click', tsClose);
+$('tsvReBtn').addEventListener('click', () => $('re').showModal());
+$('tsvSave').addEventListener('click', tsSave);
+$('tsvInfo').addEventListener('click', ev => { if (ev.target.closest('.v3d-info-x')) $('tsvInfo').hidden = true; });
+document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !$('tsv').hidden) tsClose(); });
+document.querySelectorAll('[data-tscol]').forEach(b => b.addEventListener('click', () => { if (b.disabled || tsv.col === b.dataset.tscol) return; tsv.col = b.dataset.tscol; tsSync(); tsDraw(); }));
+$('tsvExag').addEventListener('input', ev => { tsv.exag = Number(ev.target.value); tsDraw(); });
+$('tsvFit').addEventListener('click', () => { tsv.exag = 0; tsDraw(); });
+$('tsvSize').addEventListener('input', ev => { tsv.size = Number(ev.target.value); $('tsvSizeVal').textContent = tsv.size; try { localStorage.setItem('howtall.web.tsvSize', String(tsv.size)); } catch (e) {} tsDraw(); });
+$('tsvDark').addEventListener('change', ev => { tsv.dark = ev.target.checked; try { localStorage.setItem('howtall.web.tsvDark', tsv.dark ? '1' : '0'); } catch (e) {} tsSync(); tsDraw(); });
+
+/* ---- getting data: a spinner on the map while anything is read ---- */
+function syncBusy() {
+  const mine = tab === 'heights' ? $('result') : $('pcResult'), other = tab === 'heights' ? $('pcResult') : $('result');
+  const st = (mine.querySelector('.spin') || other.querySelector('.spin') || {}).parentNode;
+  $('busy').hidden = !st;
+  if (st) $('busyText').textContent = st.textContent;
+}
+['result', 'pcResult'].forEach(id => new MutationObserver(syncBusy).observe($(id), { childList: true, subtree: true, characterData: true }));
 pcRender();
 
 openLink();

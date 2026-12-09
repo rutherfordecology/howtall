@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.24.0 — 2026-12-09
+
+- HowTall? web: a third tab, **Transect**. Click the map where it starts, then along it (each click bends it), and double-click or Finish to end it, up to 1 km; the line button on the map draws one too, and only shows on this tab (the area, rectangle and circle buttons only on the others). A and B mark its ends on the map.
+- The points in a strip along the line (Strip width 2, 5 or 10 m, 5 m to start) are read like the Point cloud tab's, and open in a window side on, A to B: distance across, height above sea level up, the ground as a dark line (interpolated between the 1 m ground cells, so it runs smooth). Colour by Height, True colour, Class or Elevation; heights scaled to fit the window or set with Height ×; scroll or pinch to zoom along it, drag to move, double-click for all of it; click a point for its height and distance from A. Save image (PNG with a title and the credit) and Profile (CSV: a row a metre with the ground and the highest return). View in 3D opens the strip in the 3D view.
+- Point cloud and Transect each keep their own shape and points; switching tabs stops a load still going on the one left.
+- A spinning circle on the map, with what it's doing, whenever HowTall? is getting data (heights or points).
+
 ## 0.23.0 — 2026-12-09
 
 - HowTall? web: the Click radius slider and the hint text under it are gone from the panel. A click on the map reads a 100 m circle on Heights and a 30 m circle on Point cloud; the circle button on the map draws any other size.
