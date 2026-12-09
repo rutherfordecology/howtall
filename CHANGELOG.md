@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.21.0 — 2026-12-09
+
+- HowTall? web: a Point cloud tab, beside Heights. Click the map for a circle (10–150 m radius, 30 m to start) or draw an area up to 10 ha, and it shows every LiDAR return over it in 3D: ground, understorey and canopy. Copied from inferrd.'s Point cloud tab (reading the LAZ files in parts, the ground, the trees found from the points) and Louped's point cloud viewer, with Louped's options: colour by Height, True colour, Class, Elevation or Trees (each tree its own colour), Height ×, point size and Dark. Click a point for its height above the ground, and the tree's height and crown. No website export.
+- Lists the surveys with points over the shape, newest first, and sizes up the download before reading: a big one (over 100 MB) is warned about, one over 1.5 GB isn't loaded. Over 8 million points, an even share is kept so the 3D view keeps up.
+- Trees found in the points download as CSV or KML (height from the highest return, crown area, NZTM2000 and latitude/longitude).
+- Points come from OpenTopography's public copy of LINZ's surveys (CC BY 4.0), straight to the browser; three.js and laz-perf load only when the tab is first used. The Heights tab, its share links and its marks are unchanged; a shared link opens on Heights.
+
 ## 0.20.0 — 2026-12-04
 
 - HowTall? web: share an area. Once an area or circle is read, the page's address is a link to it, and Share this area (or Share this circle) copies it. Opening the link draws the same shape and reads it, with the same size checks as one drawn by hand.
