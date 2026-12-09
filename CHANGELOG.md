@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.23.0 — 2026-12-09
+
+- HowTall? web: the Click radius slider and the hint text under it are gone from the panel. A click on the map reads a 100 m circle on Heights and a 30 m circle on Point cloud; the circle button on the map draws any other size.
+- Heights and Point cloud stack one above the other, and the panel is a box that grows with what's in it, not a full-height column. A long result still scrolls inside it.
+- The About text says the click circle's size instead of pointing to the slider.
+
 ## 0.22.0 — 2026-12-09
 
 - HowTall? web: the Circle | Draw an area switch is gone. A click on the map reads a circle at the Click radius, as before, and the drawing tools on the map (area, rectangle and now a circle) draw a shape on either tab, with no switch first.

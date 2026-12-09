@@ -68,7 +68,7 @@ button.bmc { border: 0; background: none; font-family: var(--font); cursor: poin
 
 /* Bottom panel: result card above the controls */
 .panel { position: fixed; left: 0; right: 0; bottom: 0; z-index: 1000; background: var(--bg); box-shadow: 0 -2px 10px rgba(0,0,0,0.25); padding: 10px 12px calc(var(--safe-b) + 10px); max-height: 62dvh; display: flex; flex-direction: column; }
-@media (min-width: 640px) { .panel { left: 12px; right: auto; bottom: 12px; top: 76px; width: 400px; max-height: none; } }
+@media (min-width: 640px) { .panel { left: 12px; right: auto; bottom: auto; top: 76px; width: 400px; max-height: calc(100dvh - 88px); } }
 .mode { margin-bottom: 8px; }
 .mode button { flex: 1; min-height: 38px; }
 .area-row { display: none; flex-direction: column; gap: 6px; padding: 2px 0 8px; font-size: 13.5px; color: var(--grey); line-height: 1.35; }
@@ -222,10 +222,11 @@ dialog::backdrop { background: rgba(0,0,0,0.45); }
 .leaflet-bottom.leaflet-right { bottom: var(--panel-h, 0px); }
 
 /* Heights | Point cloud */
-.tabs { margin-bottom: 8px; }
-.tabs button { flex: 1; min-height: 36px; }
-.panel.cloud #radiusRow, .panel.cloud #result, .panel.cloud #marksBox { display: none !important; }
-.panel:not(.cloud) #pcRadiusRow, .panel:not(.cloud) #pcResult { display: none !important; }
+.tabs { flex-direction: column; margin-bottom: 8px; }
+.tabs button { min-height: 40px; text-align: left; }
+.tabs button + button { border-top: 1px solid var(--base); }
+.panel.cloud #result, .panel.cloud #marksBox { display: none !important; }
+.panel:not(.cloud) #pcResult { display: none !important; }
 .pc-surveys { display: grid; gap: 0; margin: 2px 0 6px; }
 .pc-surveys button { display: flex; justify-content: space-between; gap: 8px; border: 0; border-bottom: 1px solid var(--rule); background: none; color: var(--text); font: 500 13px var(--font); padding: 6px 4px; cursor: pointer; text-align: left; }
 .pc-surveys button span:last-child { color: var(--grey); flex-shrink: 0; font-variant-numeric: tabular-nums; }
@@ -285,16 +286,6 @@ dialog::backdrop { background: rgba(0,0,0,0.45); }
     <button type="button" role="tab" data-tab="heights" class="on" aria-selected="true">Heights</button>
     <button type="button" role="tab" data-tab="cloud" aria-selected="false" title="Every LiDAR return over a small patch, in 3D">Point cloud</button>
   </div>
-  <div class="radius show" id="radiusRow">
-    <label for="radius" title="The circle a click on the map reads; the circle button on the map draws one any size">Click radius</label>
-    <input type="range" id="radius" min="10" max="500" step="10" value="100">
-    <output id="radiusOut" for="radius"></output>
-  </div>
-  <div class="radius show" id="pcRadiusRow">
-    <label for="pcRadius" title="The circle a click on the map reads; the circle button on the map draws one any size">Click radius</label>
-    <input type="range" id="pcRadius" min="10" max="150" step="5" value="30">
-    <output id="pcRadiusOut" for="pcRadius"></output>
-  </div>
   <div class="area-row" id="areaRow">
     <div id="areaHint">Click the map to put down corners. Double-click, or click the first corner, to finish. Backspace takes the last corner off; Esc stops. Up to 100 ha.</div>
     <div class="live" id="areaLive"></div>
@@ -307,7 +298,7 @@ dialog::backdrop { background: rgba(0,0,0,0.45); }
       <button class="btn ghost" type="button" id="areaClear" hidden>Clear</button>
     </div>
   </div>
-  <div class="result" id="result"><div class="hint">Click the map to read the circle round that spot, or draw a circle, area or rectangle with the buttons on the map. Afterwards, click a tree's dot (or right-click any tree in the area) for its height, and to mark and name it.</div></div>
+  <div class="result" id="result"></div>
   <div class="result" id="pcResult"></div>
   <details class="marks" id="marksBox" hidden>
     <summary>Marked trees (<span id="marksN">0</span>)</summary>
@@ -387,7 +378,7 @@ dialog::backdrop { background: rgba(0,0,0,0.45); }
     <h2>HowTall? web</h2>
     <p>The computer version of <a href="../">HowTall?</a>: tree heights over a whole block, from the LiDAR survey of that ground, published by Toitū Te Whenua LINZ. New Zealand only, wherever LINZ has a 1 m surface model.</p>
     <h3>A click, or a drawn shape</h3>
-    <p><strong>Click the map</strong> and HowTall? reads a circle round the spot, its radius set by <strong>Click radius</strong> in the panel (10 to 500 m, up to about 78 ha). Or draw a shape with the buttons on the map beside the panel (occurd.'s drawing tools, with a circle added): the <strong>area</strong> button (click the corners; the length of each side shows as you go; finish by clicking the first corner, double-clicking or Finish), the <strong>rectangle</strong> button (click and drag), up to 100 ha, or the <strong>circle</strong> button (click the middle and drag out the radius, up to 500 m). The shape then stays editable: drag its corners (the middle handles add a corner), or a circle's edge or middle, and press Read heights. Edit shape opens a shape you've read for changing and reading again.</p>
+    <p><strong>Click the map</strong> and HowTall? reads a circle of 100 m radius round the spot (3.1 ha). Or draw a shape with the buttons on the map beside the panel (occurd.'s drawing tools, with a circle added): the <strong>area</strong> button (click the corners; the length of each side shows as you go; finish by clicking the first corner, double-clicking or Finish), the <strong>rectangle</strong> button (click and drag), up to 100 ha, or the <strong>circle</strong> button (click the middle and drag out the radius, up to 500 m). The shape then stays editable: drag its corners (the middle handles add a corner), or a circle's edge or middle, and press Read heights. Edit shape opens a shape you've read for changing and reading again.</p>
     <p><strong>Measure</strong>: the ruler and area buttons under the drawing tools are occurd.'s measure tools: a distance (in m or km) or an area (in ha, with its perimeter). Measurements stay on the map until you click them, and don't read any heights. <strong>Heights</strong>, top right, sets how strongly the height colours cover the map.</p>
     <p><strong>Sharing</strong>: once an area or circle is read, the page's address is a link to it, and <strong>Share this area</strong> copies that link. Whoever opens it gets the same shape read afresh, with their own colours and marks (marks aren't in the link). The shape is in the part of the address after the #, which browsers never send to a server.</p>
     <p>You get the tallest tree, the number of separate trees over 5 m, the ten tallest (click one to go to it), how much of the area is in each height class, and its mean canopy height. The tallest tree is marked pink, the other tall tops green, and trees that stand out get a small dot: one that rises at least 3 m (or a tenth of its height) above the canopy round it, like an emergent over the forest or a lone tree in a paddock. Click a dot to see its height. Two tops count as separate trees only if the canopy dips between them by at least 2 m, or a quarter of the shorter tree's height, so the bumps on one broad crown count once.</p>
@@ -396,7 +387,7 @@ dialog::backdrop { background: rgba(0,0,0,0.45); }
     <p>Downloads come as <strong>CSV</strong> (for a spreadsheet) or <strong>KML</strong> (for Google Earth, QGIS, ArcGIS or a GPS app): choose with the switch beside them. In the KML each tree is a point carrying the same details as the CSV; marked trees are pink rings labelled with their names, trees at or over the pink height are pink, the rest dark green, and the area read is drawn as an outline. <strong>All trees</strong> gives every tree over 5 m in the area; <strong>Tall trees only</strong> only those at or over the pink height. Each row has the tree's height, how far it rises above the canopy round it, the ground under it, and where it is: NZTM2000 easting and northing (EPSG:2193, the middle of the 1 m cell holding its top) and latitude/longitude. The tree count is from the LiDAR's crown tops, so trees under a taller canopy are missed and a big spreading crown can count as two.</p>
     <p>Where an area is covered by more than one survey, the newest is used, and the gaps it leaves are filled from older ones; the line under the result names each survey used.</p>
     <h3>Point cloud</h3>
-    <p>The <strong>Point cloud</strong> tab shows the LiDAR itself, every return of every pulse, rather than the 1 m grids the heights come from: the ground, the understorey and the canopy, in 3D. Click the map for a circle (10 to 150 m radius, set by Click radius), or draw a circle (up to 150 m radius), area or rectangle (up to 10 ha) with the buttons on the map. HowTall? lists the surveys with points there, newest first (pick another to see an older one), and says how big the download is before anything is read. Each tile's points are stored by flight line, not by place, so even a small area needs a good share of a tile: a hectare is usually 20 to 60 MB. Over 100 MB it warns first; over 1.5 GB it won't load. With more than 8 million points it keeps an even share of them, so the 3D view keeps up. <strong>Use the area read for heights</strong> takes the Heights tab's circle or area, when it's small enough.</p>
+    <p>The <strong>Point cloud</strong> tab shows the LiDAR itself, every return of every pulse, rather than the 1 m grids the heights come from: the ground, the understorey and the canopy, in 3D. Click the map for a circle of 30 m radius, or draw a circle (up to 150 m radius), area or rectangle (up to 10 ha) with the buttons on the map. HowTall? lists the surveys with points there, newest first (pick another to see an older one), and says how big the download is before anything is read. Each tile's points are stored by flight line, not by place, so even a small area needs a good share of a tile: a hectare is usually 20 to 60 MB. Over 100 MB it warns first; over 1.5 GB it won't load. With more than 8 million points it keeps an even share of them, so the 3D view keeps up. <strong>Use the area read for heights</strong> takes the Heights tab's circle or area, when it's small enough.</p>
     <p>In 3D, drag to turn, right-drag (or two fingers) to move, scroll or pinch to zoom. Colour the points by <strong>Height</strong> above the ground, <strong>True colour</strong> (where the survey photographed it), <strong>Class</strong> (what the survey classed each point as), <strong>Elevation</strong> or <strong>Trees</strong>, each tree found its own colour, no two touching crowns the same. <strong>Height ×</strong> stretches it upwards, <strong>Points</strong> sets their size, and <strong>Dark</strong> the background. Click a point for its height above the ground and above sea level, and the height and crown of its tree. Trees are found from the points alone (after Dalponte &amp; Coomes 2016): best on trees with their own crowns, like pines, emergents and trees in the open; in an even native canopy, touching crowns can be read as one tree, or one broad crown as two. <strong>Trees found in the points</strong> downloads them as CSV or KML, each with its height (its highest return), crown area and where it is. The point cloud reader, the ground and the tree finding are inferrd.'s; the 3D view is Louped's.</p>
     <h3>Aerial, Ground and Topo</h3>
     <p><strong>Aerial</strong> shows the photo with tree heights coloured over it. <strong>Ground</strong> takes away the photo and the trees: inside the circle it shows the bare earth from the LiDAR's ground model at 1 m, shaded as if lit from the north-west, so tracks, streams, slips and old earthworks under the canopy show up. Outside the circle is Esri's much coarser world hillshade, for context. <strong>Topo</strong> is LINZ's NZ Topo50 map (contours, tracks, huts) with the tree heights coloured over it; zoomed well out it's OpenTopoMap.</p>
@@ -418,7 +409,7 @@ dialog::backdrop { background: rgba(0,0,0,0.45); }
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.js"></script>
 <script src="../icons.js"></script>
 <script>
-const VERSION = '0.22.0';
+const VERSION = '0.23.0';
 document.getElementById('ver').textContent = 'v' + VERSION;
 document.getElementById('aboutVer').textContent = 'Version ' + VERSION;
 
@@ -1066,14 +1057,8 @@ const ll = (x, y) => { const q = toLonLat(x, y); return [q[1], q[0]]; };
 /* ---------- UI ---------- */
 const $ = (id) => document.getElementById(id);
 const R_MIN = 10, R_MAX = 500;
-let radius = 100;
-try { const r = Number(localStorage.getItem('howtall.web.radius')); if (r >= R_MIN && r <= R_MAX) radius = r; } catch (e) {}
-$('radius').value = radius;
+const radius = 100; // the circle a click reads, m
 const fmtHa = (m2) => { const ha = m2 / 1e4; return (ha < 10 ? ha.toFixed(1) : Math.round(ha)) + ' ha'; };
-const radiusText = () => radius + ' m · ' + fmtHa(Math.PI * radius * radius);
-$('radiusOut').textContent = radiusText();
-$('radius').addEventListener('input', (e) => { radius = Number(e.target.value); $('radiusOut').textContent = radiusText(); });
-$('radius').addEventListener('change', () => { try { localStorage.setItem('howtall.web.radius', radius); } catch (e) {} if (last && !last.drawn) measure(last.lon, last.lat, last.kind, last.acc); });
 
 // Heights, or Point cloud: each keeps its own shape and result; the drawing
 // tools on the map serve both.
@@ -2559,16 +2544,7 @@ const pcTreeColour = (d, t) => PC_BIRD_RGB[d.trees.col[t]];
 
 /* ---- the shape, the surveys over it, sizing up, loading ---- */
 const pc = { rg: null, info: null, surveys: [], surveyId: null, plan: null, data: null, busy: false, run: 0, msg: null, shape: null };
-let pcRadius = 30;
-try { const r = Number(localStorage.getItem('howtall.web.pcRadius')); if (r >= PC_R_MIN && r <= PC_R_MAX) pcRadius = r; } catch (e) {}
-const pcRadiusText = () => pcRadius + ' m · ' + fmtHa(Math.PI * pcRadius * pcRadius);
-$('pcRadius').value = pcRadius;
-$('pcRadiusOut').textContent = pcRadiusText();
-$('pcRadius').addEventListener('input', (e) => { pcRadius = Number(e.target.value); $('pcRadiusOut').textContent = pcRadiusText(); });
-$('pcRadius').addEventListener('change', () => {
-  try { localStorage.setItem('howtall.web.pcRadius', pcRadius); } catch (e) {}
-  if (pc.info && !pc.info.drawn && !pc.busy) pcCircle(pc.info.lon, pc.info.lat);
-});
+const pcRadius = 30; // the circle a click reads on Point cloud, m
 const pcSay = (text, kind) => { pc.msg = text ? { text, kind: kind || 'busy' } : null; pcRender(); };
 
 // A circle round a click, or a drawn area (lls on the map, pts in NZTM).
@@ -2811,7 +2787,6 @@ function pcRender() {
   const what = pc.info && pc.info.kind === 'area' ? 'area' : 'circle';
   let html = '';
   if (!pc.info) {
-    html += '<div class="hint">Every LiDAR return over a small patch, in 3D: ground, understorey and canopy, coloured by height, true colour, class or elevation, or each tree its own colour. Click the map for a circle (Click radius, above), or draw a circle (up to ' + PC_R_MAX + ' m radius), area or rectangle (up to ' + PC_AREA_MAX_HA + ' ha) with the buttons on the map. Point clouds are big: a hectare is usually 20 to 60 MB, so start small.</div>';
     // The circle or area read on the Heights tab, if it's small enough.
     if (last && lastResult) {
       const m2 = lastResult.st.n;
